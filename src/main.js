@@ -161,7 +161,7 @@ function tick() {
   if (game?.cheat.spiegel && mode === 'play') inp = { ...inp, left: inp.right, right: inp.left };
   if (game.sign) for (const c of CHEATS) if (!D.cheatsKnown[c.id] && game.sign.includes(c.code)) learnCheat(c);
   game.step(inp);
-  if(level.id==='1-1' && !game.p.dead && !game.done){
+  if(level.id===keeperLevel && !game.p.dead && !game.done){
     const near=keeperNear(game);
     if(near && !game.metKeeper && (!D.weapons.wu_kammerton || setPieces('wutang').some(i=>!D.pieces[i]))){
       game.metKeeper=true;keeperQuestion();return;
@@ -314,7 +314,7 @@ async function startLevel(id, ghostCodes = []) {
   if (id==='V-2') for(const i of setPieces('gegensonne')) gear[uniqueById(i).slot]=i;
   game = new Game(level, gear, { seed: 7, roamerSeed: level.gen ? (level.seed ^ Math.imul(level.depth, 2654435761)) >>> 0 : Math.floor(Math.random() * 0x100000000), cheats: Object.fromEntries(activeCheats(D).map(id => [id, true])), relics: relicMods(D), autoPogo: D.autoPogo !== false, ai: aiLevelOf(D.ai), ...runOpts(level) });
   if(level.trial) game.drawExtra=r=>drawTrial(r.x,game);
-  if(id==='1-1') game.drawExtra=r=>drawKeeper(r.x,game);
+  if(id===keeperLevel) game.drawExtra=r=>drawKeeper(r.x,game);
   ghosts = [];
   for (const c of ghostCodes) { const g = await decodeGhost(c); if (g && g.level === id) { g.own = c === D.ghosts[id]; ghosts.push(g); } }
   R.snapCamera(game);
@@ -343,7 +343,7 @@ function pause() { mode = 'pause'; touchEl.hidden = true; pauseBtn.hidden = true
   <button data-a="restart">Neu starten</button>
   <button data-a="map">Zur Karte</button>
   ${toggles()}</div>`); }
-const keeperX=25*16,keeperY=12*16;
+const keeperLevel='3-2',keeperX=86*16,keeperY=12*16;
 function keeperNear(g){return !g.isHidden(keeperX+5,keeperY+8)&&Math.abs(g.p.x-keeperX)<18&&Math.abs(g.p.y-keeperY)<11;}
 function drawKeeper(x,g){
   if(g.isHidden(keeperX+5,keeperY+8))return;
