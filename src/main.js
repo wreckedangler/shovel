@@ -36,6 +36,7 @@ import { dayKey, dayNumber, daySeed, stageDepth, depthStage, msUntilTomorrow, MS
 import { initTreasury, treasury, treasuryClick, collection, collectionClick } from './treasury.js';
 import { initArena, arenaHub, arenaClick, arenaHud, arenaResult, liveResult, liveLeave } from './arena-ui.js';
 import { Match, rankOf } from './arena.js';
+import {trialIds,trialRooms,trialHint,trialOpen,drawTrial,archiveIds} from './trials.js';
 import { WEAPONS, RARITY, weaponById, finishWeapons, hasRoyalChests } from './weapons.js';
 import { SECRET_WORLD, QUAL_WORLD } from './levels.js';
 import { ACH, SCARVES, LEVEL_INFO, TOTAL_COINS, rankFor, RANK_ORDER, completion, totalCoins, coinsOf, today, yesterday } from './progress.js';
@@ -160,6 +161,13 @@ function tick() {
   if (game?.cheat.spiegel && mode === 'play') inp = { ...inp, left: inp.right, right: inp.left };
   if (game.sign) for (const c of CHEATS) if (!D.cheatsKnown[c.id] && game.sign.includes(c.code)) learnCheat(c);
   game.step(inp);
+  if(level.id==='1-1' && !game.p.dead && !game.done){
+    const near=keeperNear(game);
+    if(near && !game.metKeeper && (!D.weapons.wu_kammerton || setPieces('wutang').some(i=>!D.pieces[i]))){
+      game.metKeeper=true;keeperQuestion();return;
+    }
+    if(!near)game.metKeeper=false;
+  }
   // Spannung: nahe Gegner oder Boss lassen die Musik anschwellen
   if (mode === 'play') {
     const p = game.p; let near = 0;
@@ -301,7 +309,12 @@ function arenaLeave(res, quit) {
 async function startLevel(id, ghostCodes = []) {
   match = null;
   level = levelById(id); curCodes = ghostCodes;
-  game = new Game(level, { shovel: handTier(), weapon: D.weapon, ...equipGear() }, { seed: 7, roamerSeed: level.gen ? (level.seed ^ Math.imul(level.depth, 2654435761)) >>> 0 : Math.floor(Math.random() * 0x100000000), cheats: Object.fromEntries(activeCheats(D).map(id => [id, true])), relics: relicMods(D), autoPogo: D.autoPogo !== false, ai: aiLevelOf(D.ai), ...runOpts(level) });
+  if (level.trial && !trialOpen(id,D)) return armory('Diese Prüfung ist noch versiegelt.');
+  const gear = { shovel: handTier(), weapon: D.weapon, ...equipGear() };
+  if (id==='V-2') for(const i of setPieces('gegensonne')) gear[uniqueById(i).slot]=i;
+  game = new Game(level, gear, { seed: 7, roamerSeed: level.gen ? (level.seed ^ Math.imul(level.depth, 2654435761)) >>> 0 : Math.floor(Math.random() * 0x100000000), cheats: Object.fromEntries(activeCheats(D).map(id => [id, true])), relics: relicMods(D), autoPogo: D.autoPogo !== false, ai: aiLevelOf(D.ai), ...runOpts(level) });
+  if(level.trial) game.drawExtra=r=>drawTrial(r.x,game);
+  if(id==='1-1') game.drawExtra=r=>drawKeeper(r.x,game);
   ghosts = [];
   for (const c of ghostCodes) { const g = await decodeGhost(c); if (g && g.level === id) { g.own = c === D.ghosts[id]; ghosts.push(g); } }
   R.snapCamera(game);
@@ -314,7 +327,7 @@ async function startLevel(id, ghostCodes = []) {
   goFullscreen();
   const wn = ALLW().find(w => w.levels.includes(id));
   const sub = tsRun(level) ? `Tagesschacht #${dayNumber()} · Stufe ${D.ts.k} · ${bioName(level)}` : level.gen ? `Tiefe ${level.depth} · ${bioName(level)} · ${STYLE_NAME[level.style]}` : wn ? (wn.id === '?' ? 'Geheimer Ort' : `Welt ${wn.id} · ${wn.name}`) : '';
-  moment(level.name.toUpperCase(), sub, level.secret || level.gen ? 'jade' : 'gold', 3.2);
+  moment(level.name.toUpperCase(), level.trial?trialHint[id]:sub, level.secret || level.gen ? 'jade' : 'gold', 3.2);
 }
 function pause() { mode = 'pause'; touchEl.hidden = true; pauseBtn.hidden = true; sfx('click'); setMuffle(true);
   // Live-Duell: das Spiel läuft weiter (der Gegner wartet nicht)
@@ -330,10 +343,44 @@ function pause() { mode = 'pause'; touchEl.hidden = true; pauseBtn.hidden = true
   <button data-a="restart">Neu starten</button>
   <button data-a="map">Zur Karte</button>
   ${toggles()}</div>`); }
+const keeperX=25*16,keeperY=12*16;
+function keeperNear(g){return !g.isHidden(keeperX+5,keeperY+8)&&Math.abs(g.p.x-keeperX)<18&&Math.abs(g.p.y-keeperY)<11;}
+function drawKeeper(x,g){
+  if(g.isHidden(keeperX+5,keeperY+8))return;
+  x.save();x.translate(keeperX,keeperY);
+  x.fillStyle='#11151a';x.fillRect(1,1,8,8);x.fillRect(0,8,10,8);
+  x.fillStyle='#f4cc48';x.fillRect(2,5,6,2);x.fillRect(1,9,2,4);x.fillRect(7,9,2,4);x.fillRect(3,12,4,2);x.restore();
+}
+function keeperQuestion(msg=''){
+  mode='keeper';clearInput();touchEl.hidden=true;pauseBtn.hidden=true;
+  show(`<div class="panel small"><h2>Der Hüter der Kammer</h2><form id="keeperForm">
+  <label class="field">With whom aint to fuck with?<input maxlength="48" id="keeperAnswer" autocomplete="off"></label>
+  ${msg?'<p class="msg">'+msg+'</p>':''}<button type="submit">Antwort geben</button></form>
+  <button data-a="resume">Später wiederkommen</button></div>`);
+  $('#keeperForm').onsubmit=e=>{
+    e.preventDefault();
+    const answer=$('#keeperAnswer').value.normalize('NFKC').toLowerCase().replace(/[\s\p{Pd}_]+/gu,'');
+    if(answer!=='wutangclan')return keeperQuestion('Der Hüter wartet auf den Namen des Clans.');
+    for(const id of setPieces('wutang'))D.pieces[id]=true;
+    D.weapons.wu_kammerton=true;
+    save.write();resume();moment('WU-TANG CLAN','Vier Rüstungsteile und Kammerton erhalten','gold',3);
+  };
+  $('#keeperAnswer').focus();
+}
 function resume() { setMuffle(false); hideUI(); clearInput(); mode = 'play'; touchEl.hidden = !isTouch; pauseBtn.hidden = false; }
 
 async function finish() {
   cloudBackup(false);
+  if (level.trial) {
+    if (runHasGameplayCheats()) return armory('Prüfungen mit aktiven Spielcheats vergeben keine Belohnung.');
+    const id=level.id;
+    D.cleared[id]=true;
+    const family=id==='V-1'?'gegensonne':null;
+    if(family) for(const piece of setPieces(family)) D.pieces[piece]=true;
+    const weapon=id==='V-2'?'gs_sonnbruch':id==='V-6'?'wk_vesperblatt':null;
+    if(weapon) D.weapons[weapon]=true;
+    save.write();return armory(weapon?weaponById(weapon).name+' erhalten.':family?SETS[family].name+' · alle vier Teile erhalten.':level.name+' · Fragment geborgen.');
+  }
   if (level.gen) return finishEndless();
   const id = level.id, frames = game.frame, first = !D.cleared[id];
   const viaSecret = game.exit === 'secret';
@@ -610,6 +657,20 @@ function drawIcon(cv, id, scale) {
   const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(ic, 0, 0, cv.width, cv.height);
 }
 
+let lecternProgress = 0;
+const fragments = { 'V-3':'Rose', 'V-4':'Welle', 'V-5':'Krone' };
+function readFragment(id) {
+  if (!archiveIds.every(key => D.cleared[key]) || trialOpen('V-6',D)) return;
+  if (id !== archiveIds[lecternProgress]) {
+    lecternProgress = 0;
+    return armory('Die Fenster erlöschen. Lies die Inschrift und beginne erneut.');
+  }
+  if (++lecternProgress < archiveIds.length) return armory('Das Fenster leuchtet. Setze das nächste Fragment ein.');
+  for (const piece of setPieces('kathedrale')) D.pieces[piece] = true;
+  save.write();
+  lecternProgress = 0;
+  return armory('Die wandernde Kathedrale erhalten. Der Weg zur Turmgalerie ist offen.');
+}
 function armory(msg = '') {
   mode = 'menu';
   const n = WEAPONS.filter(w => D.weapons[w.id]).length;
@@ -626,13 +687,18 @@ function armory(msg = '') {
     <div class="top"><button class="back" data-a="forge">‹</button><h2>Waffenkammer</h2><span class="gems">${n} / ${WEAPONS.length}</span></div>
     <p class="note">Jede Waffe hat ihre eigene Stufe: sie bestimmt Schaden, Reichweite und Graben. In der Schmiede wertest du die angelegte Waffe auf, bis zu ihrer Höchststufe.</p>
     <div class="row"><button data-a="equip" data-id="">${D.weapon ? 'Grundschaufel nehmen' : 'Grundschaufel in der Hand'}</button></div>
+    <h3 class="sub">Verbotene Rüstkammer</h3><p>Westschacht nach Jagd 4-10. Die drei Archive öffnen nach den Meisterduellen D-6 und D-7.</p>
+    <div class="row">${trialIds.map(id=>`<button data-a="trial" data-id="${id}" ${trialOpen(id,D)?'':'disabled'}>${D.cleared[id]?'✓ ':''}${trialRooms[id].name}</button>`).join('')}</div>
+    ${archiveIds.every(id=>D.cleared[id]) && !trialOpen('V-6',D) ? `<h3 class="sub">Lesepult · ${lecternProgress}/3</h3>
+      <p>Die Inschrift lautet: „Erst blüht der Garten. Dann steigt die Flut. Zuletzt krönt sich das Meer.“</p>
+      <div class="row">${['V-4','V-5','V-3'].map(id=>`<button data-a="fragment" data-id="${id}">${fragments[id]}</button>`).join('')}</div>` : ''}
+    ${msg ? `<p class="msg">${msg}</p>` : ''}
     <h3 class="sub">Waffen der Taten · ${deeds.filter(w => D.weapons[w.id]).length}/${deeds.length}</h3>
     <p class="note">Diese kann man nicht kaufen. Jede verlangt eine besondere Tat.</p>
     <div class="wgrid">${deeds.map(card).join('')}</div>
     <h3 class="sub">Truhen-Waffen · ${chest.filter(w => D.weapons[w.id]).length}/${chest.length}</h3>
     <p class="note">Sie liegen in den Truhen der Schatzkammer. Starke Waffen haben einen Haken.</p>
     <div class="wgrid">${chest.map(card).join('')}</div>
-    ${msg ? `<p class="msg">${msg}</p>` : ''}
   </div>`);
   for (const cv of document.querySelectorAll('[data-icon]')) drawIcon(cv, cv.dataset.icon, 3);
 }
@@ -887,7 +953,7 @@ const endlessOpen = () => isOpen('endless');
 // Sets der Meister: beim ersten Sieg, auch rückwirkend für ältere Spielstände
 function grantDuelSets() {
   const got = [];
-  for (const [sid, st] of Object.entries(SETS)) if (D.cleared[st.duel] && setPieces(sid).some(i => !(D.pieces || {})[i])) { for (const i of setPieces(sid)) grantItem(D, i); got.push(sid); }
+  for (const [sid, st] of Object.entries(SETS)) if (st.duel.startsWith('D-') && D.cleared[st.duel] && setPieces(sid).some(i => !(D.pieces || {})[i])) { for (const i of setPieces(sid)) grantItem(D, i); got.push(sid); }
   if (got.length) save.write();
   return got;
 }
@@ -1321,6 +1387,8 @@ ui.addEventListener('click', async e => {
     case 'pick': return map(id);
     case 'world': return map(null, +b.dataset.w);
     case 'nope': return sfx('nope');
+    case 'trial': if(trialOpen(id,D))return startLevel(id);return;
+    case 'fragment': return readFragment(id);
     case 'play': return startLevel(id, D.ghostOn && D.ghosts[id] ? [D.ghosts[id]] : []);
     case 'go': {
       const opts = $('#detail')._opts || [];

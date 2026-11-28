@@ -1,6 +1,6 @@
 // Schatzkammer: Truhen kaufen und öffnen, Sammlung (Relikte und Aussehen).
 import { rarName, CHESTS, RAR, PITY, RELICS, COSMETICS, ITEMS, itemById, openChest, owned, RELIC_ART, RELIC_PAL } from './loot.js';
-import { uniqueById, effectText, slotName, SLOTS, UNIQUES } from './armor.js';
+import { uniqueById, effectText, slotName, SLOTS, UNIQUES, SETS, setPieces } from './armor.js';
 import { weaponById, CHEST_WEAPONS } from './weapons.js';
 
 let C; // Kontext aus main.js: { D, save, sfx, haptic, show, ic, serifImg, S, R, esc, back, checkAch }
@@ -154,7 +154,7 @@ function revealOne(r, fromId) {
     if (shown) return; shown = true; f = Math.max(f, burstAt + 1);
     card.hidden = false;
     card.style.setProperty('--rc', rar.col); card.style.setProperty('--rg', rar.glow);
-    card.innerHTML = `<p class="rar">${r.pity ? 'Garantie eingelöst · ' : ''}${rarName(r.rar, C.D.a11y.symbols)}${it.kind === 'relikt' ? 'es Relikt' : it.kind === 'ruestung' ? 'es Rüstungsteil' : it.kind === 'waffe' ? 'e Waffe' : ''}</p>
+    card.innerHTML = `${r.archive ? `<p>Archivfund · ${C.esc(r.archive)}</p>` : ''}<p class="rar">${r.pity ? 'Garantie eingelöst · ' : ''}${rarName(r.rar, C.D.a11y.symbols)}${it.kind === 'relikt' ? 'es Relikt' : it.kind === 'ruestung' ? 'es Rüstungsteil' : it.kind === 'waffe' ? 'e Waffe' : ''}</p>
       <div class="lic">${canvasImg(itemIcon(it.id, 4))}</div>
       ${C.serifImg(it.name, it.name.length > 14 ? 12 : 14, ['pale', 'pale', 'pale', 'gold'][r.rar], 2, 'rname')}
       <p class="ldesc">${itemDesc(it, r)}</p><p class="lstat">${statusLine(r)}</p>
@@ -275,7 +275,15 @@ export function collection(msg = '') {
   const gearCard = (it, have2, desc) => have2
     ? `<div class="icard r${it.rar}">${canvasImg(itemIcon(it.id, 2))}<div><b>${esc(it.name)}</b><small style="color:${RAR[it.rar].col}">${rarName(it.rar, C.D.a11y.symbols)}</small><small>${esc(desc)}</small></div></div>`
     : `<div class="icard r${it.rar} unk">${canvasImg(itemIcon(it.id, 2, true))}<div><b>???</b><small style="color:${RAR[it.rar].col}">${rarName(it.rar, C.D.a11y.symbols)}</small></div></div>`;
-  const pieces = SLOTS.map(sl => { const list = UNIQUES.filter(u => u.slot === sl.id).sort((a, b) => a.rar - b.rar); return `<h3 class="sub">${esc(sl.name)} · ${list.filter(u => D.pieces && D.pieces[u.id]).length}/${list.length}</h3><div class="igrid">${list.map(u => gearCard(u, D.pieces && D.pieces[u.id], effectText(u.fx))).join('')}</div>`; }).join('');
+  const pieces = SLOTS.map(sl => { const list = UNIQUES.filter(u => u.slot === sl.id && !u.set).sort((a, b) => a.rar - b.rar); return `<h3 class="sub">${esc(sl.name)} · ${list.filter(u => D.pieces && D.pieces[u.id]).length}/${list.length}</h3><div class="igrid">${list.map(u => gearCard(u, D.pieces && D.pieces[u.id], effectText(u.fx))).join('')}</div>`; }).join('');
+  const sets = Object.entries(SETS).map(([id,set]) => {
+    const parts = setPieces(id), count = parts.filter(part => D.pieces[part]).length;
+    const rank = uniqueById(parts[0]).rar;
+    return `<div class="icard"><div><b>${count ? esc(set.name) : '???'} · ${count}/4</b>
+      <small style="color:${RAR[rank].col}">${rarName(rank,C.D.a11y.symbols)}</small>
+      <div>${parts.map(part => canvasImg(itemIcon(part,2,!D.pieces[part]))).join('')}</div>
+      ${count ? `<small>${esc(set.txt)}</small>` : ''}</div></div>`;
+  }).join('');
   const cws = CHEST_WEAPONS.slice().sort((a, b) => a.lr - b.lr).map(w => gearCard({ id: w.id, name: w.name, rar: w.lr }, D.weapons[w.id], w.perk)).join('');
   C.show(`<div class="panel">
     <div class="top"><button class="back" data-a="treasury">‹</button><h2>Sammlung</h2><span class="gems">${have} / ${ITEMS.length} · ${ic('dia')} ${D.shards}</span></div>
@@ -286,6 +294,7 @@ export function collection(msg = '') {
     <h3 class="sub">Färbung</h3><div class="igrid">${cos('farbe')}</div>
     <h3 class="sub">Aura</h3><div class="igrid">${cos('aura')}</div>
     <p class="note">Rüstungsteile legst du in der Ausrüstung an.</p>${pieces}
+    <h3 class="sub">Rüstungssets</h3><div class="igrid">${sets}</div>
     <h3 class="sub">Truhen-Waffen</h3><div class="igrid">${cws}</div>
     ${msg ? `<p class="msg">${msg}</p>` : ''}
   </div>`);

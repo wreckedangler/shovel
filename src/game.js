@@ -3,7 +3,8 @@
 import { populateRoamers } from './roamers.js';
 import { clearLegend, cutThread, prepareLoom, recordShadow } from './legend-duels.js';
 import { duelBoss } from './duel-combat.js';
-import { setsActive, setPre, setPost, setHit } from './sets.js';
+import {trialTick} from './trials.js';
+import { setsActive, setPre, setPost, setHit, forbiddenDamage } from './sets.js';
 import { populateHunt, qualWarden } from './hunters.js';
 import { SHOVEL } from './gear.js';
 import { armorStats, loadout, pvpNormalize } from './armor.js';
@@ -30,7 +31,7 @@ export class Game {
     // Rüstung aus vier Teilen (altes Format { armor: n } = alle Teile Stufe n, ergibt exakt die alten Werte)
     this.look = loadout(gear);
     // Duell (Schatten-Arena): Rüstungswerte mit PvP-Obergrenzen; Stücke zählen dort mit ihren alten Grundstufen (Arena bleibt so ausgewogen wie abgestimmt)
-    const A = this.ar = opt.pvp ? pvpNormalize(armorStats(this.look, 0)) : armorStats(this.look, this.armorRevision), F = this.af = A.fx;
+    const A = this.ar = opt.pvp ? pvpNormalize(armorStats(this.look, 0, true)) : armorStats(this.look, this.armorRevision, !!opt.daily), F = this.af = A.fx;
     this.armorTier = A.tiers.brust;
     this.gear = gear;
     this.mod = weaponMods(gear.weapon);
@@ -210,10 +211,11 @@ export class Game {
       inv: 0, hurt: 0, safe: 0, coyote: 0, jbuf: 0, jumping: false, dead: 0, drop: 0, anim: 0,
       land: 0, dash: 0, dashUsed: false,
     };
-    if (level.duel == null && Number.isInteger(opt.roamerSeed)) populateRoamers(this, opt.roamerSeed);
+    if (!level.trial && level.duel == null && Number.isInteger(opt.roamerSeed)) populateRoamers(this, opt.roamerSeed);
     p.onGround = false;
     if (opt.curses && opt.curses.einherz) p.hp = p.maxhp = 1;
     // Meister-Sets, Signaturwaffen und Duell-Bedingungen (sets.js)
+    this.wuGems=0;
     this.fxOn = setsActive(this);
   }
 
@@ -406,6 +408,7 @@ export class Game {
     this.stepPlayer(inp);
     this.stepGearFx();
     if (this.fxOn) setPost(this, inp);
+    if (this.level.trial) trialTick(this);
     for (const e of this.ents) if (!e.dead && e.update) {
       if (e.frozen > 0) { if (--e.frozen === 0) this.burst(cx(e), e.y + e.h / 2, 10, 'ice', 1.6, 0.1, 18); if (e.iframe) e.iframe--; if (e.flash) e.flash--; continue; }
       if (this.slowmo && (e.foe || e.type === 'eproj') && this.frame % 2) continue;
@@ -573,7 +576,7 @@ export class Game {
       else if (e.foe && !e.hidden) {
         // Bosse lassen sich nicht vom Kopf aus erledigen: der dritte Abpraller in Folge wirft dich ab
         if ((e === this.boss || e.isChief) && !e.legend && ++this.headChain >= 3) return this.shakeOff(e);  // zählt bis zur nächsten Landung
-        this.hitFoe(e, this.dmg * (sh.pogoDmg || 1), 0, 'pogo'); hit = true;
+        this.hitFoe(e, this.dmg * (sh.pogoDmg || 1) + forbiddenDamage(this,e,true), 0, 'pogo'); hit = true;
       }
       else if (e.type === 'chest' && !e.open) { this.openChest(e); hit = true; }
       else if (e.type === 'rock') { e.dead = true; this.burst(cx(e), e.y, 8, 'stone'); hit = true; }
@@ -642,7 +645,7 @@ export class Game {
     }
     for (const e of this.ents) {
       if (e.dead || H.has(e) || !overlap(box, e)) continue;
-      if (e.foe && !e.hidden) { H.add(e); this.hitFoe(e, this.dmg, p.face); if (this.fxOn) setHit(this, e); }
+      if (e.foe && !e.hidden) { H.add(e); this.hitFoe(e, this.dmg + forbiddenDamage(this,e), p.face); if (this.fxOn) setHit(this, e); }
       else if (e.type === 'chest' && !e.open) { H.add(e); this.openChest(e); }
       else if (e.type === 'rock') { e.dead = true; this.burst(cx(e), e.y + 5, 8, 'stone'); this.ev('crack'); }
       else if (e.type === 'eproj' && e.kind !== 'shock') { e.dead = true; this.burst(cx(e), e.y + 4, 8, 'spark', 2); this.ev('clink'); }
@@ -746,6 +749,8 @@ export class Game {
     this.ev('die'); this.shake = 8;
   }
   respawn() {
+    if(this.level.trial)this.trialState=null;
+    if(this.gear.weapon==='wk_vesperblatt'||this.gear.weapon==='gs_sonnbruch'||['kathedrale','gegensonne'].includes(this.ar.set))this.sx=null;
     const p = this.p;
     Object.assign(p, { x: this.check.x, y: this.check.y, vx: 0, vy: 0, hp: p.maxhp, inv: 120, hurt: 0, atk: 0, pogo: false });
     if (this.boss && this.boss.state !== 'idle' && !this.boss.dead) this.resetBoss();
@@ -807,6 +812,7 @@ export class Game {
           e.dead = true; const v = e.val * this.mod.gemMul * (this.rushT > 0 ? 2 : 1); this.gems += v; this.addRush(e.val >= 5 ? 2 : 0.6);
           if (this.af.gemShield) { this.gemAcc += e.val; while (this.gemAcc >= 50) { this.gemAcc -= 50; if (this.gemCharges < 2) { this.gemCharges++; this.num(cx(p), p.y - 10, 'SCHILD', '#7ad0ff'); } } }
           this.streak++; this.streakT = 45;
+          if(this.ar.set==='wutang' && ++this.wuGems%3===0)this.addRush(5);
           this.ev('gem', e.x, e.y, this.streak);
           if (this.cheat.konfetti) this.burst(e.x + 3, e.y, 6, 'confetti', 2, 0.08, 40);
           if (v >= 5) this.num(e.x + 3, e.y - 2, '+' + v, '#a8d4ff');
@@ -840,6 +846,7 @@ export class Game {
         case 'apple': if (p.hp < p.maxhp) { e.dead = true; p.hp = Math.min(p.maxhp, p.hp + 2); this.ev('heal'); } break;
         case 'lantern': if (!e.lit) { for (const o of this.ents) if (o.type === 'lantern') o.lit = false; e.lit = true; if (!this.noCheck) this.check = { x: e.x - 1, y: e.y }; this.ev('check'); this.burst(e.x + 4, e.y + 4, 14, 'spark', 1.5, 0, 24); } break;
         case 'goal':
+          if (this.level.trial && !this.trialState?.ready) break;
           // Easter Egg: auf der Fahnenspitze landen
           if (!this.flagBonus && p.vy > 0 && p.y + p.h <= e.y + 12 && !this.done) { this.flagBonus = true; this.gems += 100; this.ev('flag'); this.banner = { text: 'FAHNENSPITZE!', sub: '+100', col: '#7dffcf', t: 70 }; this.burst(e.x + 6, e.y, 30, 'gold', 3, 0.05, 40); }
           if (!this.done && !(this.boss && !this.boss.dead)) { this.done = true; this.ev('win'); this.burst(cx(e), e.y + 6, 30, 'spark', 3, 0.05, 40); } break;

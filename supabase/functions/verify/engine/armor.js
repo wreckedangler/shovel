@@ -197,6 +197,9 @@ P('hose', 'knochenkoenig', 'Läufe des Knochenkönigs', 3, { air: true, jump: 5,
 // Meister-Sets: je vier Teile mit den Grundwerten ihrer Schmiedestufe; zusammen aktivieren sie die Set-Fähigkeit.
 // Freigeschaltet beim ersten Sieg im jeweiligen Meisterduell (auch rückwirkend).
 export const SETS = {
+  wutang: { name: 'Wu-Tang Clan · Die gelbe Kammer', duel: 'Geheimkammer', txt: 'Jeder dritte eingesammelte Edelstein füllt zusätzlich fünf Punkte Rausch.' },
+  gegensonne: { name: 'Gegensonne', duel: 'V-West', txt: 'Drei Abpraller laden Totalität. Beim Landen fängt sie kurz ein Geschoss ab (6 s Pause).' },
+  kathedrale: { name: 'Die wandernde Kathedrale', duel: 'V-Archiv', txt: 'Wende in der Luft und triff einen Gegner. Spring durch das zurückgebliebene Fenster für Auftrieb (4 s Pause).' },
   glasrose: { name: 'Ornat der Glasrose', duel: 'D-1', txt: 'Wende in der Luft, und eine Glassilhouette bleibt 0,45 s stehen. Ein Pfeil zerbricht daran (alle 8 s).' },
   ebbe: { name: 'Lotse der Ebbe', duel: 'D-2', txt: 'Ducken am Boden wirft den Gürtelanker: kein Sog und kein seitlicher Rückstoss, solange du duckst.' },
   vesper: { name: 'Vespergewand', duel: 'D-3', txt: 'Streift dich ein Schallring knapp, lädt sich ein Flügel. Mit zwei Ladungen: Sprung halten zum Schweben (0,5 s).' },
@@ -234,6 +237,19 @@ SETP('schatten', 'helm', 'messingkrone', 'Schiefe Messingkrone', { b: 'kronhelm'
 SETP('schatten', 'brust', 'russwams', 'Rußwams', { b: 10, m: 'schatten', d: ['schaedel'] });
 SETP('schatten', 'umhang', 'wandschatten', 'Überlanger Wandschatten', { b: 'lang', m: 'schatten', f: [['void', '#f4dfaf']] });
 SETP('schatten', 'hose', 'lautlose', 'Lautlose Sohlen', { s: 'krallen', m: 'schatten' });
+const forbiddenPiece = (set, slot, id, name, fx, look) => P(slot, id, name, 3, { ...fx, set }, { ...look, m: set }, { set, tier: 7, legacy: 3 });
+forbiddenPiece('gegensonne','helm','gs_blende','Blende des falschen Mittags',{kb:1},{b:'sonnenring'});
+forbiddenPiece('gegensonne','brust','gs_schwarzglas','Schwarzglasherz',{hp:1},{b:8,d:['kern'],f:[['embers','#ffd49c']]});
+forbiddenPiece('gegensonne','umhang','gs_faecher','Acht Abendröten',{pogo:5},{b:'lamellen'});
+forbiddenPiece('gegensonne','hose','gs_treter','Horizonttreter',{kb:1},{s:'stiefel'});
+forbiddenPiece('kathedrale','helm','wk_giebel','Der leere Glockenstuhl',{light:true},{b:'giebel'});
+forbiddenPiece('kathedrale','brust','wk_rosette','Brustrosette der Flut',{hp:1},{b:5,d:['rune'],f:[['rune','#84eddb']]});
+forbiddenPiece('kathedrale','umhang','wk_fenster','Prozession der Fenster',{feather:5},{b:'glasbahnen'});
+forbiddenPiece('kathedrale','hose','wk_pfeiler','Pilgerpfeiler',{run:5},{s:'schienen'});
+forbiddenPiece('wutang','helm','wu_kapuze','Kapuze der Kammer',{luck:5},{b:'kapuze',f:[['eyes','#ffe051']]});
+forbiddenPiece('wutang','brust','wu_weste','Goldnaht-Weste',{hp:1},{b:2,d:['rune']});
+forbiddenPiece('wutang','umhang','wu_banner','Banner der Neun',{rush:5},{b:'zerfetzt'});
+forbiddenPiece('wutang','hose','wu_sohlen','Stiefel des Kreises',{run:5},{s:'stiefel'});
 export const setPieces = set => U.filter(u => u.set === set).map(u => u.id);
 
 export const UNIQUES = U;
@@ -261,6 +277,15 @@ for (const u of U) if (u.legacy === undefined) throw new Error('Keine Stufe für
 // höchstens bis zu seiner Höchststufe. Geschmiedete Grundstücke (ohne Effekt) enden bei Mithril.
 // Seltenheit: 0 gewöhnlich (Eisen–Titan) · 1 selten (Titan–Mithril) · 2 episch (Mithril–Leere-Kristall) · 3 legendär und Sets (Sternenmetall–Urlicht)
 for (const u of U) { u.start = RAR_START[u.rar]; u.cap = RAR_CAP[u.rar]; }
+const setRank = { wutang:2, glasrose:2, ebbe:2, vesper:2, kreide:3, esse:3, naht:4, schatten:4, gegensonne:6, kathedrale:6 };
+for (const u of U) {
+  if (u.set) {
+    u.rar = setRank[u.set];
+    if (u.set==='wutang') {u.start=RAR_START[2];u.cap=RAR_CAP[2];}
+  }
+  else if (['eisenstirn','dornenpanzer','jaegerumhang','sprungfeder'].includes(u.id)) u.rar = 0;
+  else if (['waechterkopf','schaedelpanzer','rabenschwingen','wolfslaeufe'].includes(u.id)) u.rar = 1;
+}
 // Beschreibung der Effekte eines Stücks
 export const effectText = fx => Object.entries(fx).map(([k, v]) => EFFECTS[k].txt(v)).join(' · ');
 
@@ -304,18 +329,18 @@ function stack(vals, cap, min) {
   return cap ? Math.min(cap, t) : t;
 }
 // Zusammenrechnen aller vier Teile (inklusive Obergrenzen). Ergebnis enthält die alten ARMOR-Felder (hp, kb, spike, inv, ward, air, magnet, rewind).
-export function armorStats(set, rev = 3) {
+export function armorStats(set, rev = 3, competitive = false) {
   let hp = 0, kbPts = 0, spikeRes = 0, inv = 0, ward = 0, air = 0, magnet = false, rewind = false;
   const tiers = {}, items = {}, raw = {};
   for (const s of SLOT_IDS) {
     const pc = pieceOf(s, set[s], rev), st = tierStats(s, pc.tier);
     tiers[s] = pc.tier; items[s] = pc.item ? pc.item.id : null;
     hp += st.hp; kbPts += st.kb; spikeRes += st.spike; inv += st.inv; ward += st.ward; air += st.air; magnet = magnet || st.magnet; rewind = rewind || st.rewind;
-    if (pc.item) for (const k in pc.item.fx) if (k !== 'set') (raw[k] = raw[k] || []).push(pc.item.fx[k]);
+    if (pc.item && !(competitive && pc.item.rar === 6)) for (const k in pc.item.fx) if (k !== 'set') (raw[k] = raw[k] || []).push(pc.item.fx[k]);
   }
   const fx = {};
   // Set-Fähigkeit nur mit allen vier Teilen
-  const sets = SLOT_IDS.map(s => { const pc = pieceOf(s, set[s]); return pc.item && pc.item.set; }), fullSet = sets[0] && sets.every(x => x === sets[0]) ? sets[0] : null;
+  const sets = SLOT_IDS.map(s => { const pc = pieceOf(s, set[s]); return pc.item && pc.item.set; }), fullSet = sets[0] && sets.every(x => x === sets[0]) && !(competitive && setRank[sets[0]] === 6) ? sets[0] : null;
   for (const k in raw) { const E = EFFECTS[k]; fx[k] = E.bool ? true : stack(raw[k].map(Number), E.cap, E.min); }
   // Werte mit Effekten verrechnen (Obergrenzen zentral hier)
   hp += (fx.hp || 0) - (fx.frail || 0);

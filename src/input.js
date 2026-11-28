@@ -14,7 +14,12 @@ const stick = { id: null, ox: 0, oy: 0, on: false };
 export function setStickMode(on) { stick.on = on; stick.id = null; }
 export function initInput(touchEl, onAny) {
   const stickEl = touchEl.querySelector('#stick'), knob = stickEl && stickEl.querySelector('i');
-  addEventListener('keydown', e => { const k = KEYS[e.code]; if (k) { if (!kb[k]) latch[k] = true; kb[k] = true; e.preventDefault(); } onAny && onAny(e); });
+  addEventListener('keydown', e => {
+    if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable="true"]')) return;
+    const k = KEYS[e.code];
+    if (k) { if (!kb[k]) latch[k] = true; kb[k] = true; e.preventDefault(); }
+    onAny && onAny(e);
+  });
   addEventListener('keyup', e => { const k = KEYS[e.code]; if (k) kb[k] = false; });
   addEventListener('blur', () => { for (const k in kb) kb[k] = false; });
 

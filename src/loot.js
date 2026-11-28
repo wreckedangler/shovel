@@ -8,6 +8,9 @@ export const RAR = [
   { id: 'selten', sym: '◆', name: 'Selten', col: '#5ab8ff', glow: '#2a78d0', shards: 15 },
   { id: 'episch', sym: '▲', name: 'Episch', col: '#c58bff', glow: '#7a3ad0', shards: 40 },
   { id: 'legendaer', sym: '★', name: 'Legendär', col: '#ffcf4a', glow: '#d08a10', shards: 120 },
+  { id: 'mythisch', sym: '✦', name: 'Mythisch', col: '#ff7ae0', glow: '#9a4cff', shards: 120 },
+  { id: 'uralt', sym: '◉', name: 'Uralt', col: '#fff0ba', glow: '#bf8750', shards: 120 },
+  { id: 'verboten', sym: '⛒', name: 'Verboten', col: '#ff665d', glow: '#a3203e', shards: 120 },
 ];
 
 // odds: Gewöhnlich / Selten / Episch / Legendär in Prozent. up: Chance, dass die Truhe beim Öffnen eine Stufe aufsteigt.
@@ -97,6 +100,14 @@ export function openChest(D, chestId, rand = Math.random) {
     if (!store[item.id]) { store[item.id] = true; res.isNew = true; } else res.shards = RAR[rar].shards;
   } else if (!D.cosmetics[item.id]) { D.cosmetics[item.id] = true; res.isNew = true; }
   else res.shards = RAR[rar].shards;
+  if (chest.id === 'urlicht' && item.kind === 'waffe' && res.shards && rand() < 0.30) {
+    const missing = CHEST_WEAPONS.filter(w => w.lr <= rar && !D.weapons[w.id]);
+    if (missing.length) {
+      const archived = missing[Math.floor(rand() * missing.length)];
+      D.weapons[archived.id] = true;
+      res.archive = archived.name;
+    }
+  }
   if (res.shards) D.shards += res.shards;
   return res;
 }

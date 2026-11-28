@@ -22,14 +22,17 @@ html = html
 const loader = `<script>
 (() => {
   const SRC = ${JSON.stringify(mods).replace(/<\/script/gi, '<\\/script')};
-  const urls = {};
-  const load = name => {
-    if (urls[name]) return urls[name];
-    const code = SRC[name].replace(/from\\s+'\\.\\/([\\w-]+\\.js)'/g, (_, dep) => "from '" + load(dep) + "'");
-    return (urls[name] = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
-  };
+  const imports = {};
+  for (const [name, source] of Object.entries(SRC)) {
+    const code = source.replace(/from\\s+'\\.\\/([\\w-]+\\.js)'/g, (_, dep) => "from 'schaufelheld/" + dep + "'");
+    imports['schaufelheld/' + name] = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  }
+  const map = document.createElement('script');
+  map.type = 'importmap';
+  map.textContent = JSON.stringify({imports});
+  document.head.append(map);
   window.__SH_BUNDLE = true;
-  import(load('main.js')).catch(e => { document.body.insertAdjacentHTML('beforeend', '<pre style="color:#fff;position:fixed;inset:0;z-index:99;padding:20px;background:#200">Fehler beim Start: ' + e + '</pre>'); });
+  import('schaufelheld/main.js').catch(e => { document.body.insertAdjacentHTML('beforeend', '<pre style="color:#fff;position:fixed;inset:0;z-index:99;padding:20px;background:#200">Fehler beim Start: ' + e + '</pre>'); });
 })();
 </script>`;
 html = html.replace('<script type="module" src="src/main.js"></script>', loader);

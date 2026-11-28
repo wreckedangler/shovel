@@ -2,7 +2,7 @@
 // Anknüpfung in game.js: setPre() vor dem Heldenschritt, setPost() danach, setHit() bei jedem Hieb-Treffer.
 // Zustand liegt in g.sx; kein Math.random, damit Wiederholungen und Live-Duelle gleich bleiben.
 import { T, cx, overlap, fdist } from './core.js';
-import { proj } from './foes.js';
+import { proj, eproj } from './foes.js';
 
 const normal = (g, e) => e.foe && !e.hidden && !e.dead && e !== g.boss && !e.isChief;
 const target = (g, e) => e.foe && !e.hidden && !e.dead;
@@ -19,7 +19,7 @@ function pullToward(g, e, x, step) {
 }
 
 export function setsActive(g) { return !!(g.ar.set || (g.gear.weapon && SIG_IDS.has(g.gear.weapon)) || g.level.duel != null); }
-const SIG_IDS = new Set(['rosenschliff', 'kielbrecher', 'zwillingsstimme', 'blindzirkel', 'sternamboss', 'letztesoehr', 'elfenbein']);
+const SIG_IDS = new Set(['rosenschliff', 'kielbrecher', 'zwillingsstimme', 'blindzirkel', 'sternamboss', 'letztesoehr', 'elfenbein','gs_sonnbruch','wk_vesperblatt']);
 
 /* ---------- vor dem Heldenschritt: Eingaben umlenken ---------- */
 export function setPre(g, inp) {
@@ -47,10 +47,36 @@ export function setPost(g, inp) {
   const p = g.p, S = g.sx, pre = S.pre, cd = S.cd;
   for (const k in cd) if (cd[k] > 0) cd[k]--;
   if (g.level.duel != null) duelTrack(g);
-  if (p.dead) return;
+  if (p.dead) { if(S.sunChain||S.sunGuard||S.window||S.sunStep||S.noteWindow)g.sx=null;return; }
   const landed = !pre.ground && p.onGround, hard = landed && pre.vy > 4.2, swingStart = pre.atk === 0 && p.atk > 0;
   const swingEnd = pre.atk > 0 && p.atk === 0, bounced = g.events.some(e => e.name === 'bounce');
   switch (g.ar.set) {
+    case 'gegensonne':
+      if(bounced) S.sunChain=(S.sunChain||0)+1;
+      if(landed){
+        if(S.sunChain>=3 && !cd.sunGuard){
+          S.sunGuard=36;cd.sunGuard=360;
+          if(g.level.id==='V-2') {g.ev('twang');g.add(eproj(p.x-32,p.y+5,2.4,0,'arrow'));}
+        }
+        S.sunChain=0;
+      }
+      if(S.sunGuard>0){
+        S.sunGuard--;
+        const shot=g.ents.find(e=>!e.dead&&e.type==='eproj'&&['arrow','spore','gear','mote'].includes(e.kind)&&overlap({x:p.x-4,y:p.y-4,w:p.w+8,h:p.h+8},e));
+        if(shot){shot.dead=true;S.sunGuard=0;S.caughtSun=g.frame;g.ev('clink');g.burst(cx(p),p.y,12,'gold',2,.1,16);}
+      }
+      break;
+    case 'kathedrale':
+      if(landed){S.window=null;S.turned=false;}
+      if(!p.onGround&&p.face!==pre.face)S.turned=true;
+      if(S.window){
+        const win=S.window;
+        if(Math.abs(cx(p)-win.x)>8)win.away=true;
+        if(!p.onGround&&win.away&&Math.abs(cx(p)-win.x)<7&&Math.abs(p.y-win.y)<14){
+          p.vy=Math.min(p.vy,-3);S.window=null;cd.window=240;g.ev('chime');
+        }else if(--win.t<=0)S.window=null;
+      }
+      break;
     case 'glasrose':
       if (!pre.ground && !p.onGround && pre.face !== p.face && !(cd.glass > 0)) { S.glass = { x: p.x, y: p.y, face: p.face, t: 27 }; cd.glass = 480; g.ev('clink'); }
       if (S.glass) {
@@ -117,6 +143,10 @@ export function setPost(g, inp) {
       if (S.pull) { if (S.pull.e.dead || --S.pull.t <= 0) S.pull = null; else pullToward(g, S.pull.e, cx(p), 1.6); }
       break;
   }
+  if(S.noteWindow && --S.noteWindow.t<=0)S.noteWindow=null;
+  if(S.sunCharge && --S.sunCharge<=0)S.sunStep=0;
+  if(g.gear.weapon==='wk_vesperblatt'&&S.res&&--S.res.t<=0)S.res=null;
+  if(S.sunArc && --S.sunArc.t<=0)S.sunArc=null;
   weaponPost(g, p, S, swingStart, bounced);
 }
 
@@ -141,6 +171,46 @@ export function setHit(g, e) {
     if (!S.st1) S.st1 = { e, ax: e === g.boss || e.isChief ? { x: cx(e), y: e.y + e.h / 2 } : null, t: 300 };
     else if (!S.st2 && S.st1.e !== e && normal(g, e) && !S.st1.ax) S.st2 = e;
   }
+}
+// Direkte Waffenhiebe teilen ihre Trefferliste. Ein Mehrfachziel lädt die Folge einmal.
+export function forbiddenDamage(g,e,pogo=false){
+  const p=g.p,S=g.sx;
+  if(!S||g.level.arena||g.simOpt.daily||e.iframe||e.state==='dying')return 0;
+  if(g.ar.set==='kathedrale'&&!p.onGround&&S.turned&&!S.window&&!S.cd.window){
+    S.window={x:cx(p),y:p.y,t:42,away:false};S.turned=false;
+  }
+  const w=g.gear.weapon;
+  if(w==='gs_sonnbruch'&&!S.cd.sunWeapon){
+    const serial=pogo?g.frame:p.hits;
+    if(S.sunLast===serial)return 0;
+    S.sunLast=serial;
+    if(S.sunCharge&&!pogo){
+      S.sunCharge=0;S.sunStep=0;S.cd.sunWeapon=180;
+      const box={x:p.face>0?cx(p):cx(p)-32,y:p.y-3,w:32,h:p.h+6};
+      for(const o of g.ents)if(o!==e&&target(g,o)&&overlap(box,o))o.hurtBy(g,o,3,p.face,'solar');
+      S.sunArc={x:cx(p),y:p.y+7,face:p.face,t:12};g.ev('wave');return 3;
+    }
+    if(!S.sunCharge){
+      const ground=p.onGround&&!pogo;
+      S.sunStep=ground?(S.sunStep===2?3:1):(S.sunStep===1?2:0);
+      if(S.sunStep===3){S.sunCharge=180;g.ev('chime');}
+    }
+  }
+  if(w==='wk_vesperblatt'&&!pogo&&!S.cd.bell&&S.bellLast!==p.hits){
+    S.bellLast=p.hits;
+    const x=cx(e),y=e.y+e.h/2,pt=S.noteWindow;
+    if(!pt){S.noteWindow={x,y,side:Math.sign(cx(p)-x)||-p.face,t:120};}
+    else if((cx(p)-pt.x)*pt.side<0&&Math.hypot(x-pt.x,y-pt.y)<=64){
+      const dx=x-pt.x,dy=y-pt.y,len=dx*dx+dy*dy;let hits=1;
+      for(const o of g.ents)if(hits<3&&o!==e&&target(g,o)){
+        const ox=cx(o)-pt.x,oy=o.y+o.h/2-pt.y;
+        const t=Math.max(0,Math.min(1,(ox*dx+oy*dy)/(len||1)));
+        if(Math.hypot(ox-dx*t,oy-dy*t)<9){o.hurtBy(g,o,3,p.face,'bell');hits++;}
+      }
+      S.res={...pt,x2:x,y2:y,t:14};S.noteWindow=null;S.cd.bell=210;g.ev('chime');return 3;
+    }
+  }
+  return 0;
 }
 function weaponPost(g, p, S, swingStart, bounced) {
   const w = g.gear.weapon; if (!SIG_IDS.has(w)) return;
@@ -247,6 +317,9 @@ export function drawSetFx(x, g, t) {
   const S = g.sx; if (!S) return;
   const line = (x1, y1, x2, y2, col, w = 1) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke(); };
   x.save();
+  if(S.sunGuard||S.sunCharge){x.strokeStyle='#f9bb69';x.beginPath();x.arc(cx(g.p),g.p.y+7,11,0,Math.PI*2);x.stroke();}
+  if(S.sunArc){const a=S.sunArc;x.strokeStyle='#ffc16c';x.beginPath();x.arc(a.x,a.y,28,a.face>0?-0.65:2.5,a.face>0?.65:3.8);x.stroke();}
+  for(const pt of [S.window,S.noteWindow])if(pt){x.strokeStyle='#74dfcf';x.strokeRect(pt.x-3,pt.y-4,6,10);}
   if (S.glass) { x.globalAlpha = 0.55 * S.glass.t / 27 + 0.2; x.fillStyle = '#ffc8dc'; x.fillRect(Math.round(S.glass.x), Math.round(S.glass.y), 10, 14); x.fillStyle = '#c5ffff'; x.fillRect(Math.round(S.glass.x) + 2, Math.round(S.glass.y) + 2, 2, 10); x.globalAlpha = 1; }
   if (S.anchor != null) { const p = g.p; line(cx(p), p.y + 8, cx(p) - p.face * 6, p.y + p.h + 2, '#f3bd72'); x.fillStyle = '#5caeaf'; x.fillRect(Math.round(cx(p) - p.face * 6) - 2, Math.round(p.y + p.h), 5, 2); }
   if (S.wing) { const p = g.p; x.fillStyle = '#ffde84'; for (let k = 0; k < S.wing; k++) x.fillRect(Math.round(cx(p) - 6 + k * 9), Math.round(p.y - 5), 3, 2); }
