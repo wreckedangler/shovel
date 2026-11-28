@@ -36,6 +36,8 @@ const labels = {
   aura: 'Aura',
   spur: 'Spur',
 };
+const short = { hand: 'Hand', helm: 'Helm', brust: 'Brust', umhang: 'Umhang', hose: 'Hose' };
+const ORDER = ['hand', 'helm', 'brust', 'hose', 'umhang'];
 const defaults = () => ({
   group: 'all',
   slot: '',
@@ -184,6 +186,8 @@ export function createInventory({
       const i = byId.get(cv.dataset.art);
       if (i.g === 'armor') {
         drawPiece(cv, i.slot, i.base ? i.lvl : i.id, 2);
+        const box = cv.closest('.bag-cell') ? 44 : cv.closest('.bag-dslot') ? 36 : 0;
+        if (box) { const k = Math.max(1, Math.floor(box / Math.max(cv.width, cv.height)) || 1); cv.style.width = cv.width * k + 'px'; cv.style.height = cv.height * k + 'px'; }
         continue;
       }
       const src = i.parts
@@ -196,10 +200,18 @@ export function createInventory({
             ? S.shovelIcon(i.lvl)
             : S.weaponIcon(i.id)
           : itemIcon(i.id, 1);
-      cv.width = src.width;
-      cv.height = src.height;
-      cv.getContext('2d').drawImage(src, 0, 0);
+      fit(cv, src, cv.closest('.bag-cell') ? 44 : cv.closest('.bag-dslot') ? 36 : 0);
     }
+  }
+  // Pixelbild in ganzzahliger Vergrösserung: scharf statt verschwommen
+  function fit(cv, src, box) {
+    cv.width = src.width;
+    cv.height = src.height;
+    cv.getContext('2d').drawImage(src, 0, 0);
+    if (!box) return;
+    const k = Math.max(1, Math.floor(box / Math.max(src.width, src.height)));
+    cv.style.width = src.width * k + 'px';
+    cv.style.height = src.height * k + 'px';
   }
   function armor(gear) {
     const a = armorStats(gear);
@@ -208,21 +220,24 @@ export function createInventory({
   }
   const dl = (entries) =>
     `<dl>${entries.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+  function slotBtn(i) {
+    return `<button class="acard bag-dslot r${i.rar ?? 'b'}" data-slot="${i.slot}" style="--rar:${color(i)}" aria-label="${esc(labels[i.slot] + ': ' + i.name)}"><span class="bag-dicon">${art(i)}</span><small>${short[i.slot]}</small></button>`;
+  }
   function side() {
     const a = armor(equipGear()),
-      equipped = rows.filter((i) => i.worn && ['hand', 'armor'].includes(i.g));
-    return `<div class="bag-hero"><div class="bag-stage inset"><canvas id="bag-hero" width="216" height="144" aria-label="Dein ausgerüsteter Held"></canvas></div><div><h3>${serifImg('Dein Held', 10, 'pale')}</h3><p>${esc(a.set ? SETS[a.set].name : 'Aktuelle Ausrüstung')}</p><strong>${a.hp} Herzen</strong></div></div>
-    <div class="bag-slots">${equipped.map((i) => `<button class="icard" data-slot="${i.slot}" aria-label="${esc(labels[i.slot] + ': ' + i.name + ' wechseln')}">${art(i)}<span><small>${labels[i.slot]}</small><b>${esc(i.name)}</b></span></button>`).join('')}</div>
-    <details class="bag-values"><summary>Werte &amp; Materialien</summary>${dl(stats(a).map(([n, v, u]) => [n, v + (u || '')]))}
-    <p>${esc(
-      Object.keys(a.fx)
-        .map((k) => EFFECTS[k].txt(a.fx[k]))
-        .join(' · ')
-    )}</p>${dl(Object.entries(MATS).map(([k, m]) => [m.name, D.mats[k] || 0]))}</details>`;
+      worn = Object.fromEntries(rows.filter((i) => i.worn && ['hand', 'armor'].includes(i.g)).map((i) => [i.slot, i]));
+    const col = (ids) => ids.map((k) => (worn[k] ? slotBtn(worn[k]) : '')).join('');
+    return `<div class="bag-doll"><div class="bag-dcol">${col(['helm', 'brust', 'hose'])}</div>
+    <div class="bag-dstage"><canvas id="bag-hero" width="200" height="180" aria-label="Dein ausgerüsteter Held"></canvas></div>
+    <div class="bag-dcol">${col(['hand', 'umhang'])}<button class="acard bag-dslot bag-dstats" data-stats aria-label="Werte und Materialien"><span class="bag-dicon"><span class="bag-heart">♥</span><b>${a.hp}</b></span><small>Werte</small></button></div></div>
+    <p class="bag-vitals">${esc(a.set ? SETS[a.set].name : 'Kein Set aktiv')}</p>
+    <div class="bag-values" hidden><small class="bag-vh">Werte</small>${dl(stats(a).map(([n, v, u]) => [n, v + (u || '')]))}
+    ${Object.keys(a.fx).length ? `<ul class="bag-fx">${Object.keys(a.fx).map((k) => `<li>${esc(EFFECTS[k].txt(a.fx[k]))}</li>`).join('')}</ul>` : ''}<small class="bag-vh">Materialien</small>${dl(Object.entries(MATS).map(([k, m]) => [m.name, D.mats[k] || 0]))}</div>`;
   }
   const categories = () =>
     Object.entries(groups).filter(([k]) => !['relic', 'look'].includes(k) || isOpen('chests'));
-  const opt = (v, n, cur) => `<option value="${v}"${cur === v ? ' selected' : ''}>${esc(n)}</option>`;
+  const chips = (key, title, list) =>
+    `<div class="bag-fgroup"><small>${title}</small><div>${list.map(([v, n]) => `<button class="wtab bag-chip" data-f="${key}" data-v="${v}" aria-pressed="${state[key] === v}">${esc(n)}</button>`).join('')}</div></div>`;
   function open(group = 'all', from = back()) {
     state = { ...defaults(), group };
     returnTo = from;
@@ -233,30 +248,19 @@ export function createInventory({
     byId = new Map(rows.map((i) => [i.id, i]));
     show(`<section class="panel bag" aria-label="Inventar und Ausrüstung"><header class="top bag-head"><button class="back" data-inv-back data-a="${returnTo}" aria-label="Zurück">‹</button><h2>Inventar</h2>
     <div class="gems bag-wallet"><span title="Edelsteine">${ic('gem')} ${D.gems.toLocaleString('de-CH')}</span><span title="Splitter">${ic('dia')} ${D.shards.toLocaleString('de-CH')}</span></div></header>
-    <div class="bag-layout"><aside class="bag-side">${side()}</aside><main class="bag-main"><div class="bag-heading"><h3>${serifImg('Gegenstände', 10, 'pale')}</h3><span id="bag-count"></span></div>
-    <nav aria-label="Gegenstandstyp">${categories()
-      .map(([k, n]) => `<button class="wtab" data-group="${k}">${n}</button>`)
-      .join('')}</nav>
-    <div class="bag-tools"><input type="search" placeholder="Gegenstand suchen …" aria-label="Gegenstand suchen" id="bag-query" value="${esc(state.query)}">
-    <select id="bag-scope" aria-label="Besitz">${[
-      ['owned', 'Im Besitz'],
-      ['worn', 'Angelegt'],
-      ['all', 'Alle Funde'],
-    ]
-      .map(([k, n]) => opt(k, n, state.scope))
-      .join('')}</select>
-    <details class="bag-filters"><summary>Filter</summary><div><label>Seltenheit<select id="bag-rank">${opt('', 'Alle Seltenheiten', state.rank)}${opt('base', 'Grundausrüstung', state.rank)}${RAR.map((r, i) => opt(String(i), r.name, state.rank)).join('')}</select></label>
-    <label>Sortieren<select id="bag-sort">${[
-      ['worn', 'Angelegt zuerst'],
-      ['rank', 'Seltenheit'],
-      ['name', 'Name A–Z'],
-      ['level', 'Stufe'],
-    ]
-      .map(([k, n]) => opt(k, n, state.sort))
-      .join('')}</select></label></div></details></div>
-    <p class="bag-feedback" role="status"></p><div class="bag-sub"></div><div class="bag-grid"></div><div class="bag-pages"></div>
+    <div class="bag-layout"><aside class="bag-side">${side()}</aside><main class="bag-main">
+    <div class="bag-bar"><div class="bag-tabrow"><nav aria-label="Gegenstandstyp">${categories()
+      .map(([k, n]) => `<button class="acard bag-tab" data-group="${k}" aria-label="${n}" title="${n}">${k === 'all' ? '<span class="bag-allglyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' : `<canvas data-tab="${k}" aria-hidden="true"></canvas>`}</button>`)
+      .join('')}</nav><span class="bag-tabname" id="bag-count"></span></div><div class="bag-sub"></div>
+    <div class="bag-tools"><label class="bag-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="Suchen" aria-label="Gegenstand suchen" id="bag-query" value="${esc(state.query)}" autocomplete="off" enterkeyhint="search"></label>
+    <details class="bag-filters"><summary aria-label="Filter und Sortierung">Filter</summary><div class="bag-fpanel">
+    ${chips('scope', 'Anzeigen', [['owned', 'Im Besitz'], ['worn', 'Angelegt'], ['all', 'Alle Funde']])}
+    ${chips('rank', 'Seltenheit', [['', 'Alle'], ['base', 'Grund'], ...RAR.map((r, i) => [String(i), r.name])])}
+    ${chips('sort', 'Sortieren', [['worn', 'Angelegt'], ['rank', 'Seltenheit'], ['level', 'Stufe'], ['name', 'A–Z']])}
+    </div></details></div></div>
+    <p class="bag-feedback" role="status"></p><div class="bag-grid" role="listbox" aria-label="Gegenstände"></div><div class="bag-pages"></div>
     <footer><button data-a="wardrobe">Garderobe ›</button>${isOpen('chests') ? '<button data-a="treasury">Schatzkammer ›</button>' : ''}${isOpen('weapons') ? '<button data-a="trials-menu">Verbotene Rüstkammer ›</button>' : ''}</footer>
-    </main></div><dialog class="bag-dialog" aria-labelledby="bag-item-name"></dialog></section>`);
+    </main></div><section class="bag-info" aria-live="polite"></section><dialog class="bag-dialog" aria-labelledby="bag-item-name"></dialog></section>`);
     panel = document.querySelector('.bag');
     dialog = panel.querySelector('dialog');
     selected = null;
@@ -268,14 +272,6 @@ export function createInventory({
         list();
       }
     };
-    panel.onchange = (e) => {
-      const k = { 'bag-scope': 'scope', 'bag-rank': 'rank', 'bag-sort': 'sort' }[e.target.id];
-      if (k) {
-        state[k] = e.target.value;
-        state.page = 0;
-        list();
-      }
-    };
     const sheet = dialog;
     dialog.onclick = (e) => {
       if (e.target === sheet) sheet.close();
@@ -283,8 +279,14 @@ export function createInventory({
     dialog.onclose = () => {
       if (sheet === dialog) selected = null;
     };
+    if (matchMedia('(min-width:721px)').matches) panel.querySelector('aside').append(panel.querySelector('.bag-info'));
     paint(panel.querySelector('aside'));
-    portrait(panel.querySelector('#bag-hero'));
+    for (const cv of panel.querySelectorAll('[data-tab]')) {
+      const k = cv.dataset.tab,
+        src = k === 'hand' ? S.shovelIcon(D.shovel || 0) : k === 'armor' ? S.pieceIcon('helm', D.helm || 0) : k === 'set' ? S.pieceIcon('brust', 6) : itemIcon((k === 'relic' ? RELICS : COSMETICS)[0].id, 1);
+      fit(cv, src, 30);
+    }
+    portrait(panel.querySelector('#bag-hero'), null, { doll: true });
     filters();
     list();
   }
@@ -338,11 +340,13 @@ export function createInventory({
               ? (b.lvl ?? -1) - (a.lvl ?? -1)
               : 0) || name(a).localeCompare(name(b), 'de')
     );
-    panel.querySelector('#bag-count').textContent = `${found.length} Treffer`;
-    panel.querySelector('.bag-filters summary').textContent =
-      state.rank || state.sort !== 'worn' ? 'Filter •' : 'Filter';
+    panel.querySelector('#bag-count').innerHTML = `${esc(state.slot ? labels[state.slot] : groups[state.group])} <i>${found.length}</i>`;
+    if (!selected || !found.some((i) => i.id === selected)) selected = (found.find((i) => i.worn) || found[0])?.id || null;
+    const active = (state.rank ? 1 : 0) + (state.sort !== 'worn' ? 1 : 0) + (state.scope !== 'owned' ? 1 : 0);
+    panel.querySelector('.bag-filters summary').innerHTML = active ? `Filter <i class="bag-badge">${active}</i>` : 'Filter';
+    for (const c of panel.querySelectorAll('[data-f]')) c.setAttribute('aria-pressed', String(state[c.dataset.f] === c.dataset.v));
     const grid = panel.querySelector('.bag-grid');
-    const pageSize = 18,
+    const pageSize = 60,
       pages = Math.ceil(found.length / pageSize);
     state.page = Math.min(state.page, Math.max(0, pages - 1));
     panel.querySelector('.bag-pages').innerHTML =
@@ -355,12 +359,12 @@ export function createInventory({
           .map(
             (
               i
-            ) => `<button class="bag-card icard${i.worn ? ' on' : ''}${i.rar != null && i.owned ? ' r' + i.rar : ''}${i.base ? ' base' : ''}" data-item="${i.id}" style="--rar:${color(i)}"><span class="bag-emblem">${art(i)}</span>
-    <span><small>${labels[i.slot]}${i.worn ? '<i class="bag-on">angelegt</i>' : ''}</small><b>${esc(name(i))}</b><em>${esc(i.base ? 'Grundausrüstung' : i.owned && i.lvl != null ? rank(i) + ' · ' + tag(i) : tag(i))}</em></span></button>`
+            ) => `<button class="acard bag-cell${i.worn ? ' on' : ''}${i.rar != null && i.owned ? ' r' + i.rar : ' rb'}${i.owned ? '' : ' locked'}${i.id === selected ? ' sel' : ''}" role="option" aria-selected="${i.id === selected}" data-item="${i.id}" style="--rar:${color(i)}" aria-label="${esc(name(i) + ', ' + labels[i.slot] + (i.worn ? ', angelegt' : ''))}">${art(i)}${i.worn ? '<i class="bag-mark" aria-hidden="true"></i>' : ''}</button>`
           )
           .join('')
       : '<div class="bag-empty"><b>Keine passenden Gegenstände</b><button data-reset>Alle Funde anzeigen</button></div>';
     paint(grid);
+    info();
   }
   function compare(i) {
     if (!i.owned || i.worn) return '';
@@ -396,6 +400,50 @@ export function createInventory({
     if (a.set !== b.set)
       fx.push(`Set: ${a.set ? SETS[a.set].name : '–'} → ${b.set ? SETS[b.set].name : '–'}`);
     return title + (changes.length ? dl(changes) : '') + fx.map((line) => `<p>${esc(line)}</p>`).join('');
+  }
+  // Knapper Vergleich mit dem angelegten Teil: nur Zahlen, besser grün, schlechter rot
+  function diff(i) {
+    if (!i.owned || i.worn) return '';
+    let lines = [];
+    const current = rows.find((r) => r.worn && r.slot === i.slot);
+    if (i.g === 'hand' && current) {
+      const reach = (item) => SHOVEL[item.lvl].reach + weaponMods(item.base ? null : item.id).reach;
+      lines = [['Schaden', SHOVEL[current.lvl].dmg, SHOVEL[i.lvl].dmg, ''], ['Reichweite', reach(current), reach(i), '']];
+    } else if (i.g === 'armor' || (i.parts && i.found === 4)) {
+      const gear = equipGear(), a = armor(gear);
+      if (i.parts) for (const id of i.parts) gear[uniqueById(id).slot] = id + '@' + pieceLvl(id);
+      else gear[i.slot] = i.base ? i.lvl : i.id + '@' + i.lvl;
+      const old = stats(a);
+      lines = stats(armor(gear)).map(([n, v, u], k) => [n, old[k][1], v, u || '']);
+    }
+    const chips = lines.filter(([, o, v]) => o !== v).map(([n, o, v, u]) => `<span class="${v > o ? 'up' : 'down'}"><small>${esc(n)}</small>${v > o ? '▲' : '▼'} ${esc(String(v))}${esc(u)}</span>`);
+    return chips.length ? `<div class="bag-diff">${chips.join('')}</div>` : '';
+  }
+  function info() {
+    const box = panel.querySelector('.bag-info'),
+      i = selected && byId.get(selected);
+    for (const c of panel.querySelectorAll('.bag-cell')) { const on = c.dataset.item === selected; c.classList.toggle('sel', on); c.setAttribute('aria-selected', String(on)); }
+    if (!i) { box.innerHTML = ''; return; }
+    const removable = ['look', 'relic'].includes(i.g),
+      can = i.owned && !(i.parts && i.found < 4) && !(i.worn && !removable),
+      label = !i.owned ? 'Unentdeckt' : i.parts && i.found < 4 ? `${i.found}/4 Teile` : i.worn ? (removable ? 'Ablegen' : 'Angelegt') : i.parts ? 'Set anlegen' : 'Anlegen';
+    box.style.setProperty('--rar', color(i));
+    box.innerHTML = `<div class="bag-ihead"><small>${esc(labels[i.slot])}<i>${esc(rank(i))}</i></small><h3>${serifImg(name(i), 10, i.owned ? 'gold' : 'pale')}</h3>
+      ${i.owned && i.lvl != null && !i.parts ? `<p>${esc(tag(i))}${i.cap != null ? ' · bis ' + esc(TIERS[i.cap].name) : ''}</p>` : ''}</div>
+      <p class="bag-idesc">${esc(i.owned ? i.desc : i.hint || 'Noch nicht gefunden.')}</p>${diff(i)}
+      <div class="bag-ibtns"><button class="bag-go" data-apply ${can ? '' : 'disabled'}>${label}</button><button class="bag-more" data-more>Details</button></div>`;
+    const cv = panel.querySelector('#bag-hero');
+    if (i.owned && (['armor', 'hand'].includes(i.g) || (i.parts && i.found === 4)) && !i.worn) {
+      const gear = equipGear(), current = rows.find((r) => r.g === 'hand' && r.worn);
+      if (i.g === 'armor') gear[i.slot] = i.base ? i.lvl : i.id + '@' + i.lvl;
+      if (i.parts) for (const id of i.parts) gear[uniqueById(id).slot] = id + '@' + pieceLvl(id);
+      const hand = i.g === 'hand' ? i : current;
+      portrait(cv, { gear, tier: hand.lvl, weapon: hand.base ? null : hand.id, attack: i.g === 'hand' }, { doll: true });
+      cv.parentElement.classList.add('try');
+    } else if (cv.parentElement.classList.contains('try')) {
+      cv.parentElement.classList.remove('try');
+      portrait(cv, null, { doll: true });
+    }
   }
   function upgrade(i) {
     if (!i.owned || !isOpen('forge') || !['hand', 'armor'].includes(i.g)) return '';
@@ -434,12 +482,12 @@ export function createInventory({
       }
     }
     const preview = i.owned && (['armor', 'hand'].includes(i.g) || (i.parts && i.found === 4));
-    dialog.innerHTML = `<article class="bag-sheet"><header class="top"><span>${labels[i.slot]}</span><button class="back" data-close aria-label="Schließen">×</button></header>
+    dialog.innerHTML = `<article class="bag-sheet" style="--rar:${color(i)};--rc:${color(i)}"><i class="bag-grip" aria-hidden="true"></i><header class="top"><span>${labels[i.slot]}${i.worn ? ' · <b class="bag-worn">Angelegt</b>' : ''}</span><button class="back" data-close aria-label="Schliessen">×</button></header>
     <div class="bag-item-title" style="--rar:${color(i)}"><div class="bag-emblem">${art(i)}</div><div><small>${esc(rank(i))}</small><h2 id="bag-item-name">${serifImg(name(i), 11, 'gold')}</h2>
     ${i.owned ? `<p>${esc(tag(i))}${i.cap != null ? ' · bis ' + esc(TIERS[i.cap].name) : ''}</p>` : ''}</div>${preview ? '<canvas class="bag-try" width="144" height="96" aria-label="Tragevorschau"></canvas>' : ''}</div><p>${esc(i.owned ? i.desc : i.hint || 'Noch nicht gefunden.')}</p>
     ${i.owned && i.g === 'armor' && !i.base ? `<p>${esc(tierPerk(i.slot, i.lvl))}</p>` : ''}${i.owned && i.set ? `<p>Set · ${esc(SETS[i.set].name)}</p>` : ''}
     ${i.parts && i.owned ? `<ul>${i.parts.map((id) => `<li>${D.pieces[id] ? '✓ ' + esc(uniqueById(id).name) : '◇ ' + labels[uniqueById(id).slot]}</li>`).join('')}</ul>` : ''}
-    ${compare(i)}${upgrade(i)}<div class="bag-actions">${action}</div></article>`;
+    ${compare(i)}<div class="bag-dock">${upgrade(i)}<div class="bag-actions">${action}</div></div></article>`;
     paint(dialog);
     if (preview) {
       const gear = equipGear(),
@@ -460,11 +508,12 @@ export function createInventory({
     const id = selected,
       root = document.querySelector('#ui'),
       scroll = root.scrollTop,
-      expanded = panel?.querySelector('.bag-values')?.open;
+      expanded = 0;
     const filtersOpen = panel?.querySelector('.bag-filters')?.open;
     if (dialog?.open) dialog.close();
     mount();
-    panel.querySelector('.bag-values').open = !!expanded;
+    if (id && byId.has(id)) { selected = id; list(); }
+
     panel.querySelector('.bag-filters').open = !!filtersOpen;
     panel.querySelector('.bag-feedback').textContent = msg;
     if (id && keep && byId.has(id)) {
@@ -508,6 +557,10 @@ export function createInventory({
     const b = e.target.closest('button');
     if (!b) return;
     if (b.hasAttribute('data-close')) return dialog.close();
+    if (b.hasAttribute('data-apply') && !dialog.open) {
+      const i = byId.get(selected);
+      if (i?.g === 'relic' && !i.worn && !D.relicSlots.includes(null)) return inspect(i);
+    }
     if (b.hasAttribute('data-apply') || b.hasAttribute('data-replace'))
       return apply(
         byId.get(selected),
@@ -520,7 +573,21 @@ export function createInventory({
       panel.querySelector('.bag-card')?.focus({ preventScroll: true });
       return;
     }
-    if (b.dataset.item) return inspect(byId.get(b.dataset.item));
+    if (b.dataset.item) {
+      if (b.dataset.item === selected && !matchMedia('(pointer:fine)').matches) return inspect(byId.get(b.dataset.item));
+      selected = b.dataset.item;
+      sfx('click');
+      return info();
+    }
+    if (b.hasAttribute('data-more')) return selected && inspect(byId.get(selected));
+    if (b.hasAttribute('data-stats')) { const v = panel.querySelector('.bag-values'); v.hidden = !v.hidden; b.setAttribute('aria-pressed', String(!v.hidden)); return; }
+    if (b.dataset.f) {
+      state[b.dataset.f] = b.dataset.v;
+      state.page = 0;
+      sfx('click');
+      list();
+      return;
+    }
     if (b.hasAttribute('data-reset')) {
       state = { ...defaults(), scope: 'all' };
       mount();
@@ -535,8 +602,6 @@ export function createInventory({
       state.rank = '';
       state.query = '';
       panel.querySelector('#bag-query').value = '';
-      panel.querySelector('#bag-scope').value = 'owned';
-      panel.querySelector('#bag-rank').value = '';
     }
     filters();
     list();

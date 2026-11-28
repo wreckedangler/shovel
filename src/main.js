@@ -1156,24 +1156,29 @@ function stage(cv, w, h, draw) {
 const inventory = createInventory({
   D, save, show, esc, ic, sfx, isOpen, pieceLvl, weaponLvl, equipGear, drawPiece,
   back: () => lastMenu === 'title' ? 'title' : 'map',
-  portrait(cv, preview) {
+  portrait(cv, preview, opt = {}) {
     const theme = THEMES.wald, bg = S.backdrop(theme, 48), floor = S.tileset(theme);
+    // Puppe: kleiner Ausschnitt, gross skaliert, Held mittig; jede neue Vorschau ersetzt die alte Schleife
+    const doll = !!opt.doll, W = doll ? 40 : 72, H = doll ? 36 : 48, gen = (cv._gen = (cv._gen || 0) + 1);
     let phase = -1;
     const draw = () => {
-      if (!cv.isConnected) return;
+      if (!cv.isConnected || cv._gen !== gen) return;
       if (phase !== (menuT >> 3)) {
         phase = menuT >> 3;
-        stage(cv, 72, 48, () => {
+        stage(cv, W, H, () => {
           const x = R.x;
-          x.drawImage(bg.sky, 0, 0, 72, 48);
-          x.drawImage(bg.far, -78, 0); x.drawImage(bg.near, -218, 0);
-          for (let i = 0; i < 5; i++) x.drawImage(floor.top[i % 3], i * 16, 40);
+          if (doll) {
+            x.fillStyle = '#d4b46a22'; x.fillRect(8, 31, 24, 1); x.fillStyle = '#d4b46a10'; x.fillRect(4, 32, 32, 1);
+          } else {
+            x.drawImage(bg.sky, 0, 0, 72, 48);
+            x.drawImage(bg.far, -78, 0); x.drawImage(bg.near, -218, 0);
+            for (let i = 0; i < 5; i++) x.drawImage(floor.top[i % 3], i * 16, 40);
+          }
           const hero = preview ? S.hero(preview.gear, preview.tier, preview.weapon) : S.hero(lookOf(), handTier(), D.weapon);
-          R.figure(hero, 30, 26, 1, preview?.attack ? 3 : 0, menuT, 8);
-
+          R.figure(hero, doll ? 14 : 30, doll ? 15 : 26, 1, preview?.attack ? 3 : 0, menuT, 8);
         });
       }
-      if (!preview) requestAnimationFrame(draw);
+      if (!preview || doll) requestAnimationFrame(draw);
     };
     draw();
   }
