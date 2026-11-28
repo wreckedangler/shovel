@@ -18,10 +18,24 @@ import { MAKERS, gem, hurtFoe, foeBase, beetle, icicle, saw, toad, wisp, snail, 
 export { T, fsin, fcos } from './core.js';
 
 
+// Fassung 4: Zusatzschaden je Gebiet [Gegner, Bosskampf]. Welt 1 bleibt mit Grundausrüstung schaffbar.
+export function dmgRamp(id) {
+  const [w, n] = String(id).split('-');
+  if (id === '1-G') return [0, 1];
+  if (w === 'X' || n === 'G') return [1, 3];
+  if (w === '1') return [0, 0];
+  if (w === '2') return [0, 1];
+  if (w === '3') return [1, 2];
+  if (w === '4') return +n <= 5 ? [1, 2] : [1, 3];
+  if (w === 'Q') return [0, 3];
+  if (w === 'D') return [0, [1, 1, 2, 2, 3, 2, 2][+n - 1] ?? 2];
+  return null;
+}
+
 export class Game {
   constructor(level, gear, opt = {}) {
     this.level = level;
-    this.enemyRevision = opt.enemyRevision ?? 3;
+    this.enemyRevision = opt.enemyRevision ?? 4;
     // Stärke der Boss-KI (0–4, Standard 2), steht in jeder Wiederholung
     this.aiLevel = aiLevelOf(opt.ai);
     this.armorRevision = opt.armorRevision ?? 3;
@@ -191,6 +205,7 @@ export class Game {
     // alle Laternen erlöschen, es geht zurück an den Start
     this.qual = !!(level.qualRules && (level.rev || 1) >= 3);
     this.duelHard = level.duel != null && this.enemyRevision >= 3;
+    this.dmgUp = this.enemyRevision >= 4 ? dmgRamp(level.id) : null;
     if (this.qual) { this.qualLives = 4; this.hudLabel = 'LEBEN 4'; }
     if (level.chase) {
       const ch = level.chase, vert = ch.kind === 'flut' || ch.kind === 'lava';
@@ -682,6 +697,8 @@ export class Game {
     const p = this.p;
     if (this.qual && dmg > 0) dmg += 1;   // Qualpfad: jeder Treffer kostet ein Herz mehr
     if (this.duelHard && dmg > 0) dmg += 2;   // Meisterduell (Fassung 3): jeder Treffer kostet zwei Herzen mehr
+    // Fassung 4: Schaden wächst mit dem Fortschritt; im Bosskampf deutlich stärker
+    if (this.dmgUp && dmg > 0) { const B = this.boss; dmg += (B && !B.dead && Math.abs(cx(B) - cx(p)) < 240) ? this.dmgUp[1] : this.dmgUp[0]; }
     if (p.inv > 0 || p.dead || this.done || this.cheat.gott) { if (spike) { p.vy = -6; p.onGround = false; } return; }
     if (this.wardN > 0 || (this.relic.schild && this.shieldT <= 0) || this.gemCharges > 0) {
       if (this.wardN > 0) this.wardN--; else if (this.relic.schild && this.shieldT <= 0) this.shieldT = [0, 40, 30, 20][this.relic.schild] * 60; else this.gemCharges--;
