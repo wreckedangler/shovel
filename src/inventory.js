@@ -17,6 +17,7 @@ import { RAR, rarName, RELICS, COSMETICS, SHARD_PRICE, relicMods } from './loot.
 import { WEAPONS, weaponMods } from './weapons.js';
 import * as S from './sprites.js';
 import { itemIcon } from './treasury.js';
+import { serifImg } from './ui-skin.js';
 
 const groups = {
   all: 'Alle',
@@ -210,8 +211,8 @@ export function createInventory({
   function side() {
     const a = armor(equipGear()),
       equipped = rows.filter((i) => i.worn && ['hand', 'armor'].includes(i.g));
-    return `<div class="bag-hero"><div class="bag-stage"><canvas id="bag-hero" width="216" height="144" aria-label="Dein ausgerüsteter Held"></canvas></div><div><h3>Dein Held</h3><p>${esc(a.set ? SETS[a.set].name : 'Aktuelle Ausrüstung')}</p><strong>${a.hp} Herzen</strong></div></div>
-    <div class="bag-slots">${equipped.map((i) => `<button data-slot="${i.slot}" aria-label="${esc(labels[i.slot] + ': ' + i.name + ' wechseln')}">${art(i)}<span><small>${labels[i.slot]}</small><b>${esc(i.name)}</b></span></button>`).join('')}</div>
+    return `<div class="bag-hero"><div class="bag-stage inset"><canvas id="bag-hero" width="216" height="144" aria-label="Dein ausgerüsteter Held"></canvas></div><div><h3>${serifImg('Dein Held', 10, 'pale')}</h3><p>${esc(a.set ? SETS[a.set].name : 'Aktuelle Ausrüstung')}</p><strong>${a.hp} Herzen</strong></div></div>
+    <div class="bag-slots">${equipped.map((i) => `<button class="icard" data-slot="${i.slot}" aria-label="${esc(labels[i.slot] + ': ' + i.name + ' wechseln')}">${art(i)}<span><small>${labels[i.slot]}</small><b>${esc(i.name)}</b></span></button>`).join('')}</div>
     <details class="bag-values"><summary>Werte &amp; Materialien</summary>${dl(stats(a).map(([n, v, u]) => [n, v + (u || '')]))}
     <p>${esc(
       Object.keys(a.fx)
@@ -230,11 +231,11 @@ export function createInventory({
   function mount() {
     rows = catalog();
     byId = new Map(rows.map((i) => [i.id, i]));
-    show(`<section class="bag" aria-label="Inventar und Ausrüstung"><header class="bag-head"><button class="bag-back" data-inv-back data-a="${returnTo}" aria-label="Zurück">‹</button><h1>Inventar</h1>
-    <div class="bag-wallet"><span title="Edelsteine">${ic('gem')} ${D.gems.toLocaleString('de-CH')}</span><span title="Splitter">${ic('dia')} ${D.shards.toLocaleString('de-CH')}</span></div></header>
-    <div class="bag-layout"><aside class="bag-side">${side()}</aside><main class="bag-main"><div class="bag-heading"><h3>Gegenstände</h3><span id="bag-count"></span></div>
+    show(`<section class="panel bag" aria-label="Inventar und Ausrüstung"><header class="top bag-head"><button class="back" data-inv-back data-a="${returnTo}" aria-label="Zurück">‹</button><h2>Inventar</h2>
+    <div class="gems bag-wallet"><span title="Edelsteine">${ic('gem')} ${D.gems.toLocaleString('de-CH')}</span><span title="Splitter">${ic('dia')} ${D.shards.toLocaleString('de-CH')}</span></div></header>
+    <div class="bag-layout"><aside class="bag-side">${side()}</aside><main class="bag-main"><div class="bag-heading"><h3>${serifImg('Gegenstände', 10, 'pale')}</h3><span id="bag-count"></span></div>
     <nav aria-label="Gegenstandstyp">${categories()
-      .map(([k, n]) => `<button data-group="${k}">${n}</button>`)
+      .map(([k, n]) => `<button class="wtab" data-group="${k}">${n}</button>`)
       .join('')}</nav>
     <div class="bag-tools"><input type="search" placeholder="Gegenstand suchen …" aria-label="Gegenstand suchen" id="bag-query" value="${esc(state.query)}">
     <select id="bag-scope" aria-label="Besitz">${[
@@ -288,8 +289,10 @@ export function createInventory({
     list();
   }
   function filters() {
-    for (const b of panel.querySelectorAll('[data-group]'))
+    for (const b of panel.querySelectorAll('[data-group]')) {
       b.setAttribute('aria-pressed', String(state.group === b.dataset.group));
+      b.classList.toggle('on', state.group === b.dataset.group);
+    }
     for (const b of panel.querySelectorAll('[data-slot]'))
       b.setAttribute(
         'aria-pressed',
@@ -300,7 +303,7 @@ export function createInventory({
         ? ['', ...SLOT_IDS]
             .map(
               (k) =>
-                `<button data-sub="${k}" aria-pressed="${state.slot === k}">${labels[k] || 'Alle Teile'}</button>`
+                `<button class="wtab${state.slot === k ? ' on' : ''}" data-sub="${k}" aria-pressed="${state.slot === k}">${labels[k] || 'Alle Teile'}</button>`
             )
             .join('')
         : '';
@@ -344,7 +347,7 @@ export function createInventory({
     state.page = Math.min(state.page, Math.max(0, pages - 1));
     panel.querySelector('.bag-pages').innerHTML =
       pages > 1
-        ? `<button data-page="-1" ${state.page === 0 ? 'disabled' : ''} aria-label="Vorherige Seite">‹</button><span>Seite ${state.page + 1} / ${pages}</span><button data-page="1" ${state.page + 1 === pages ? 'disabled' : ''} aria-label="Nächste Seite">›</button>`
+        ? `<button class="back" data-page="-1" ${state.page === 0 ? 'disabled' : ''} aria-label="Vorherige Seite">‹</button><span>Seite ${state.page + 1} / ${pages}</span><button class="back" data-page="1" ${state.page + 1 === pages ? 'disabled' : ''} aria-label="Nächste Seite">›</button>`
         : '';
     grid.innerHTML = found.length
       ? found
@@ -352,7 +355,7 @@ export function createInventory({
           .map(
             (
               i
-            ) => `<button class="bag-card" data-item="${i.id}" style="--rar:${color(i)}"><span class="bag-emblem">${art(i)}</span>
+            ) => `<button class="bag-card icard${i.worn ? ' on' : ''}" data-item="${i.id}" style="--rar:${color(i)}"><span class="bag-emblem">${art(i)}</span>
     <span><small>${labels[i.slot]}${i.worn ? ' · angelegt' : ''}</small><b>${esc(name(i))}</b><em>${esc(i.base ? 'Grundausrüstung' : i.owned && i.lvl != null ? rank(i) + ' · ' + tag(i) : tag(i))}</em></span></button>`
           )
           .join('')
@@ -427,12 +430,12 @@ export function createInventory({
       else if (i.parts && i.found < 4) action = `<p>${i.found} von 4 Teilen gefunden</p>`;
       else {
         const removable = ['look', 'relic'].includes(i.g);
-        action = `<button class="bag-primary" data-apply ${i.worn && !removable ? 'disabled' : ''}>${i.worn ? (removable ? 'Ablegen' : 'Angelegt') : i.parts ? 'Ganzes Set anlegen' : 'Anlegen'}</button>`;
+        action = `<button class="big bag-primary" data-apply ${i.worn && !removable ? 'disabled' : ''}>${i.worn ? (removable ? 'Ablegen' : 'Angelegt') : i.parts ? 'Ganzes Set anlegen' : 'Anlegen'}</button>`;
       }
     }
     const preview = i.owned && (['armor', 'hand'].includes(i.g) || (i.parts && i.found === 4));
-    dialog.innerHTML = `<article class="bag-sheet"><header><span>${labels[i.slot]}</span><button data-close aria-label="Schließen">×</button></header>
-    <div class="bag-item-title" style="--rar:${color(i)}"><div class="bag-emblem">${art(i)}</div><div><small>${esc(rank(i))}</small><h2 id="bag-item-name">${esc(name(i))}</h2>
+    dialog.innerHTML = `<article class="bag-sheet"><header class="top"><span>${labels[i.slot]}</span><button class="back" data-close aria-label="Schließen">×</button></header>
+    <div class="bag-item-title" style="--rar:${color(i)}"><div class="bag-emblem">${art(i)}</div><div><small>${esc(rank(i))}</small><h2 id="bag-item-name">${serifImg(name(i), 11, 'gold')}</h2>
     ${i.owned ? `<p>${esc(tag(i))}${i.cap != null ? ' · bis ' + esc(TIERS[i.cap].name) : ''}</p>` : ''}</div>${preview ? '<canvas class="bag-try" width="144" height="96" aria-label="Tragevorschau"></canvas>' : ''}</div><p>${esc(i.owned ? i.desc : i.hint || 'Noch nicht gefunden.')}</p>
     ${i.owned && i.g === 'armor' && !i.base ? `<p>${esc(tierPerk(i.slot, i.lvl))}</p>` : ''}${i.owned && i.set ? `<p>Set · ${esc(SETS[i.set].name)}</p>` : ''}
     ${i.parts && i.owned ? `<ul>${i.parts.map((id) => `<li>${D.pieces[id] ? '✓ ' + esc(uniqueById(id).name) : '◇ ' + labels[uniqueById(id).slot]}</li>`).join('')}</ul>` : ''}
