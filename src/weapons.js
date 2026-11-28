@@ -4,6 +4,8 @@ import { RAR_START, RAR_CAP } from './gear.js';
 // Freigeschaltet werden sie nur über Bedingungen, nie über Edelsteine.
 
 export const RARITY = {
+  uralt: { name: 'Uralt', col: '#fff0ba', glow: '#bf8750' },
+  verboten: { name: 'Verboten', col: '#ff665d', glow: '#a3203e' },
   gewoehnlich: { name: 'Gewöhnlich', col: '#cfc4ae', glow: '#8a8170' },
   selten: { name: 'Selten', col: '#5ab8ff', glow: '#2a78d0' },
   episch: { name: 'Episch', col: '#c58bff', glow: '#7a3ad0' },
@@ -14,8 +16,8 @@ export const RARITY = {
 export const WEAPONS = [
   { id: 'federklinge', name: 'Federklinge', rar: 'legendaer', dark: '#3a8fd0', light: '#e8f8ff', handle: '#d8d8e8',
     perk: 'Ein weiterer Luftsprung, schnellerer Lauf und eine längere Klinge.',
-    hint: 'Über dem Moosweg wartet die höchste Münze. Lass jedes Wesen leben und weiche jedem Dorn aus.',
-    cond: '1-1 mit der höchsten Münze, ohne besiegte Gegner, Schaden oder Tod abschließen.' },
+    hint: 'Über dem Moosweg wartet die höchste Münze. Bring sie bis zur Zielfahne.',
+    cond: '1-1 mit der höchsten Münze abschließen.' },
   { id: 'blitzspaten', name: 'Blitzspaten', rar: 'legendaer', dark: '#c09000', light: '#fff36a', handle: '#3a2a60',
     perk: 'Kürzere Hiebe lassen sich lückenlos verketten. Du läufst schneller.',
     hint: 'Die Uhr zählt zwanzig Schläge. Der Moosweg zählt jeden Schritt.',
@@ -110,12 +112,35 @@ W_('koenigsklinge', 'Klinge des Gefallenen Königs', 3, 'klinge', 'obsidian', { 
 W_('leerensense', 'Sense der Leere', 3, 'sense', 'leere', { vamp: true, shards: true, reach: 6, atkLen: 14 }, 'Saugt Leben, splittert, reicht weit. Träge Hiebe.');
 W_('tiefenhammer', 'Hammer der Tiefe', 3, 'keule', 'obsidian', { quake: true, thunder: true, run: 0.9 }, 'Druckwelle und Donner bei jedem Schaufel-Sprung. Schwer.');
 W_('frostzahn', 'Frostzahn', 3, 'speer', 'frost', { frost: true, chain: true, dmgMul: 0.8 }, 'Eis und Blitz. Nachteil: −20 % Schaden.');
+SIG('gs_sonnbruch', 'Sonnbruch', '#743e27', '#ffc079', '#292432', 'Boden-, Luft- und Bodentreffer laden den nächsten Hieb mit einem Sonnenbogen.', 'Schließe die Gegenprobe im Westschacht ab.', 'Westschacht rückwärts meistern und ein Geschoss mit Totalität abfangen.');
+SIG('wk_vesperblatt', 'Vesperblatt', '#285977', '#84f2e4', '#512441', 'Setzt am Trefferort ein Fenster. Ein Hieb von der Gegenseite schickt einen Glockenschlag hindurch.', 'Löse die Glockenfolge der Turmgalerie.', 'Nach drei Archivfragmenten die drei Glocken von der markierten Seite anschlagen.');
+WEAPONS.push({ id: 'wu_kammerton', name: 'Kammerton', rar: 'episch', dark: '#493a12', light: '#ffe068', handle: '#252321',
+  perk: 'Das goldene Schaufelblatt in Form des Wu-Tang-W schlägt schnell und reicht vier Pixel weiter.',
+  hint: 'Wo die Zahnräder rattern, wartet unter deinen Füßen jemand auf einen Namen.', cond: 'Das Rätsel des Hüters der Kammer lösen.' });
 WEAPONS.push(...CW);
 export const CHEST_WEAPONS = CW;
 // Hand-Gegenstand (Ausrüstungsmodell 3): jede Waffe hat eine eigene Stufe, die Grundschaden, Reichweite und Graben bestimmt.
 // Truhenwaffen nach Seltenheit (legendäre aus Truhen starten wie epische auf Mithril), Tat- und Signaturwaffen wie legendäre Stücke.
-for (const w of /** @type {any[]} */ (WEAPONS)) { const r = w.chest ? w.lr : 3; w.start = RAR_START[w.chest ? Math.min(r, 2) : 3]; w.cap = RAR_CAP[r]; }
+for (const w of /** @type {any[]} */ (WEAPONS)) {
+  const r = w.chest ? w.lr : w.id === 'wu_kammerton' ? 2 : 3;
+  w.start = RAR_START[w.chest ? Math.min(r, 2) : r];
+  w.cap = RAR_CAP[r];
+}
 
+// Fundrang unabhängig von der oben festgelegten Schmiedekurve.
+const fundraenge = {
+  gewoehnlich: ['splitterhieb', 'moorsense', 'sternensichel'],
+  selten: ['kettenblitz', 'donnerkeule', 'blutsaege', 'glutdreizack', 'erdbrecher'],
+  episch: ['federklinge', 'blitzspaten', 'erdfresser', 'spuerschaufel', 'lichtspeer', 'tiefenhammer', 'frostzahn'],
+  legendaer: ['maulwurfkralle', 'pendelhammer'],
+  uralt: ['sternenspaten', 'seelenschaufel', 'urfunke', 'letztesoehr', 'elfenbein'],
+  verboten: ['gs_sonnbruch', 'wk_vesperblatt'],
+};
+for (const [rar, ids] of Object.entries(fundraenge)) for (const id of ids) {
+  const w = WEAPONS.find(item => item.id === id);
+  w.rar = rar;
+  if ('chest' in w && w.chest && 'lr' in w) w.lr = RAR_KEY.indexOf(rar);
+}
 export const weaponById = id => WEAPONS.find(w => w.id === id) || null;
 
 export function hasRoyalChests(chests) {
@@ -126,7 +151,7 @@ export function hasRoyalChests(chests) {
 export function finishWeapons(game, ghosts) {
   const won = [];
   const { id, par } = game.level;
-  if (id === '1-1' && game.kills === 0 && game.hurtCount === 0 && game.deaths === 0 && game.coins.includes(game.highCoin))
+  if (id === '1-1' && game.coins.includes(game.highCoin))
     won.push('federklinge');
   if (id === '1-1' && game.frame < 20 * 60) won.push('blitzspaten');
   if (id === '1-2' && game.exit === 'secret' && game.dirtTotal > 0 && game.dirtLeft() === 0)
@@ -155,6 +180,7 @@ export function weaponMods(id) {
     return m;
   }
   switch (id) {
+    case 'wu_kammerton': m.atkLen = 9; m.reach = 4; break;
     case 'federklinge': m.run = 2.35; m.jump = 6.05; m.reach = 4; break;
     case 'blitzspaten': m.run = 2.3; m.atkLen = 7; break;
     case 'erdfresser': m.area = true; m.dirtMul = 3; break;

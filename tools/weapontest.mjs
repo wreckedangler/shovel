@@ -23,7 +23,7 @@ assert.deepEqual(finishWeapons(moss, []), ['blitzspaten']);
 moss.coins.push(moss.highCoin);
 assert(finishWeapons(moss, []).includes('federklinge'));
 moss.hurtCount++;
-assert(!finishWeapons(moss, []).includes('federklinge'));
+assert(finishWeapons(moss, []).includes('federklinge'));
 const fastGhost = { frames: moss.frame + 359 };
 assert(!finishWeapons(moss, [fastGhost]).includes('geisterklinge'));
 fastGhost.frames++;

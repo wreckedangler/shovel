@@ -159,6 +159,28 @@ export const SHOVEL_ART = [
 
 // Spezialwaffen (gleiche Konvention). Farben kommen aus weapons.js (dark→s, light→S, handle→h).
 export const WEAPON_ART = {
+  // Pixelkontur nach dem Clan-Emblem: https://commons.wikimedia.org/wiki/File:WuTangClanLogo.png
+  wu_kammerton: [
+    '...........ssSSSs...',
+    '.........sSSkSSSSSw.',
+    '........sSSSkSSSSSS.',
+    '.......sSSSSkSSSSSS.',
+    '.......SSSSSsSSSSSs.',
+    '......sSSSSSsSSSSS..',
+    '......sSSSSSk....s..',
+    'kkkkkksSSSSSs.S.....',
+    'shhHhHsSSSSSSSSS....',
+    'kkkkkkSs...SSSs.....',
+    '......s....SsS..ss..',
+    '.........SSSsSSSSSs.',
+    '.....ssSSSSSkSSSSSS.',
+    '.....sSSSSSSkSSSSSSs',
+    '......ssSSSSkSSSSSSw',
+    '........ssSSkSSSSSs.',
+    '..........sssSSSSs..',
+  ],
+  gs_sonnbruch: ['..........kxxkk...', '.........kxSSSk...', '.........kSSk.....', 'kHhhhhhhhkSSk.....', '.........kSSSSSSk.', '..........kkkkkkk.', '..................'],
+  wk_vesperblatt: ['...........kkk....','.........kxS..kk..','........kS..r...Sk','kHhhhhhhkS..rr...W','........kS......Sk','.........kxS..kk..','...........kkk....'],
   federklinge: ['..........kk......', '.........kSSkk....', 'kkkkkkkkkSwSSSkk..', 'kHhhhhhhkwSwSwSSSk', 'kkkkkkkkkSwSSSkk..', '.........kSSkk....', '..........kk......'],
   blitzspaten: ['............kk....', '...........kSk....', 'kkkkkkkkkkSSk.....', 'kHhhhhhhkSSwSSSk..', 'kkkkkkkkk..kSSk...', '..........kSk.....', '..........kk......'],
   erdfresser: ['.........kkkkkk...', '........kSSSSSSk..', 'kkkkkkkkkSsssSSk..', 'kHhhhhhhkSsssSSk..', 'kkkkkkkkkSSSSSSk..', '........kwkwkwkwk.', '.........k.k.k.k..'],
@@ -199,6 +221,9 @@ export const WEAPON_SHAPES = {
 /* ---------- Bausteine für einzigartige Rüstungsteile ---------- */
 // Materialien: dunkle Fantasie-Paletten. a dunkel · A Grundton · h Glanz · x Akzent · X Akzent dunkel · e Leuchten · v Sehschlitz · c/C Stoff · w Knochen/Weiss · y Gold · g/G Edelstein
 export const MATERIALS = {
+  gegensonne:{a:'#161820',A:'#693c31',h:'#cd743d',x:'#ffd69a',X:'#ac5030',e:'#fff0b7',v:'#181820',c:'#c47b43',C:'#563327',w:'#ecba83',y:'#e3a255',g:'#ffcc83',G:'#633e33'},
+  kathedrale:{a:'#161e42',A:'#325594',h:'#63b2bd',x:'#91eee0',X:'#557bf4',e:'#ddfff1',v:'#241836',c:'#3a84a6',C:'#292c62',w:'#cfddd4',y:'#e6ab70',g:'#ce565b',G:'#593047'},
+  wutang:{a:'#151514',A:'#282727',h:'#555041',x:'#fff190',X:'#b59225',e:'#ffe03e',v:'#100e0c',c:'#e4bc22',C:'#272315',w:'#edce61',y:'#ffd92e',g:'#ffe35e',G:'#776326'},
   obsidian: { a: '#141018', A: '#2e2638', h: '#6a5a80', x: '#c02a3a', X: '#6a1020', e: '#ff3a3a', v: '#000000', c: '#2a1020', C: '#140810', w: '#8a7aa0', y: '#d4b46a', g: '#ff3a3a', G: '#8a1020' },
   knochen: { a: '#7a6a50', A: '#d8ccb0', h: '#fff6e0', x: '#5a1010', X: '#2a0808', e: '#ff4020', v: '#1a0a08', c: '#4a3a2a', C: '#2a2018', w: '#f2e6c8', y: '#d4b46a', g: '#ff4020', G: '#8a2010' },
   blut: { a: '#3a0810', A: '#8a1020', h: '#ff5a5a', x: '#ffd84a', X: '#a07010', e: '#ff2020', v: '#100004', c: '#6a0a14', C: '#30040a', w: '#d8c0b0', y: '#ffd84a', g: '#ff2020', G: '#6a0a14' },
@@ -223,6 +248,8 @@ export const MATERIALS = {
 };
 // Zusätzliche Helm-Grundformen
 export const HELM_BASES = {
+  sonnenring:[[2,7,'xX..XX'],[3,5,'xXAAAAAX'],[4,4,'xAAkkkkAAX'],[5,3,'XAkAAAAAkAX'],[6,3,'XkAaaaaAAkX'],[7,4,'kAaaaaaaAk'],[8,3,'XkAaaaaaAkX'],[9,4,'XAkveeekAX'],[10,5,'XAAAAAAAX'],[11,6,'kAAAAAk'],[12,7,'kkkkk']],
+  giebel:[[0,6,'x.....x'],[1,6,'Xk...kX'],[2,5,'kxk...kxk'],[3,5,'kAk...kAk'],[4,5,'kAk...kAk'],[5,5,'kxAk.kAxk'],[6,5,'kAAAeAAAk'],[7,5,'kAAAhAAAk'],[8,5,'kAhAAAhAk'],[9,6,'kveeevk'],[10,6,'kAAAaAk'],[11,6,'kaAAaak'],[12,7,'kkkkk']],
   kapuze: [[4, 8, 'kkkk'], [5, 7, 'kAAAAk'], [6, 6, 'kAhAAAAk'], [7, 5, 'kAhAAAAAAk'], [8, 5, 'kAAAkkkkkk'], [9, 4, 'kAAAkvvvvvk'], [10, 4, 'kAAAkvevevk'], [11, 4, 'kaAAkvvvvvk'], [12, 4, 'kaaAAkkkkkk'], [13, 5, 'kkaaaaaak'], [14, 6, 'kkkkkkk']],
   maske: [[5, 7, 'kkkkkk'], [6, 6, 'kwwwwwwk'], [7, 5, 'kwwhwwwwwk'], [8, 5, 'kwwwwwwwwk'], [9, 5, 'kwkekwkekk'], [10, 5, 'kwkkkwkkkk'], [11, 5, 'kwwwwkwwwk'], [12, 5, 'kawvwvwvwk'], [13, 6, 'kkkkkkkk']],
   grosshelm: [[5, 6, 'kkkkkkkk'], [6, 5, 'kAAhhAAAAk'], [7, 5, 'kAhAAAAAAk'], [8, 5, 'kAAAAAAAAk'], [9, 5, 'kaAAvvvvvk'], [10, 5, 'kaAAkekekk'], [11, 5, 'kaAAAAvAAk'], [12, 5, 'kaaAAAAAak'], [13, 5, 'kkkkkkkkkk']],
@@ -259,6 +286,8 @@ export const TORSO_DECO = {
 };
 // Umhang hinter dem Rücken (Held schaut nach rechts: Rücken links)
 export const CAPES = {
+  lamellen:[[10,4,'kk'],[11,2,'kxxCk'],[12,0,'kxccCk'],[13,1,'kCCkk'],[14,2,'kxxCk'],[15,0,'kcccCk'],[16,0,'CCk.k'],[17,2,'kxCCk'],[18,1,'kccCk'],[19,0,'kCkk'],[20,1,'kCk'],[21,1,'kk']],
+  glasbahnen:[[10,4,'kxk'],[11,3,'kchCk'],[12,3,'kCxcC'],[13,2,'kchCxk'],[14,2,'kxcChC'],[15,1,'kchCxCk'],[16,1,'kxcChCk'],[17,0,'kCcCxCk'],[18,0,'kxcChCk'],[19,0,'kCkCkCk'],[20,0,'kk.kCk'],[21,3,'kk']],
   kurz: [[14, 5, 'kk'], [15, 4, 'kcc'], [16, 3, 'kccC'], [17, 3, 'kcCC'], [18, 3, 'kccC'], [19, 3, 'kcCk'], [20, 4, 'kk']],
   lang: [[14, 5, 'kk'], [15, 4, 'kcc'], [16, 3, 'kccC'], [17, 2, 'kccCC'], [18, 2, 'kcCCC'], [19, 2, 'kccCC'], [20, 1, 'kccCCk'], [21, 1, 'kcCCk'], [22, 1, 'kccCk'], [23, 2, 'kkkk']],
   zerfetzt: [[14, 5, 'kk'], [15, 4, 'kcc'], [16, 3, 'kccC'], [17, 2, 'kccCC'], [18, 2, 'kcCCC'], [19, 1, 'kccCCk'], [20, 1, 'kc.Ck'], [21, 1, 'k..Ck'], [22, 2, 'k.k']],

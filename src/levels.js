@@ -712,7 +712,9 @@ export const ghostKey = id => { const L = /** @type {any} */ (LEVELS.find(l => l
 import { generateLevel, qualSection, qualShaft, reachable, finaleSection } from './gen.js';
 const genCache = new Map();
 // Generierte Levels haben die Kennung ∞<Tiefe>-<Seed>
+import {trialRooms} from './trials.js';
 export const levelById = id => {
+  if (Object.hasOwn(trialRooms,id)) return trialRooms[id];
   const l = LEVELS.find(l => l.id === id); if (l) return l;
   const m = /^∞(\d+)-(\d+)$/.exec(id); if (!m) return undefined;
   if (!genCache.has(id)) {
