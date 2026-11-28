@@ -247,7 +247,7 @@ export function createInventory({
     rows = catalog();
     byId = new Map(rows.map((i) => [i.id, i]));
     show(`<section class="panel bag" aria-label="Inventar und Ausrüstung"><header class="top bag-head"><button class="back" data-inv-back data-a="${returnTo}" aria-label="Zurück">‹</button><h2>Inventar</h2>
-    <div class="gems bag-wallet"><span title="Edelsteine">${ic('gem')} ${D.gems.toLocaleString('de-CH')}</span><span title="Splitter">${ic('dia')} ${D.shards.toLocaleString('de-CH')}</span></div></header>
+    <div class="gems bag-wallet"><span title="Edelsteine">${ic('gem')} ${String(Math.round(D.gems)).replace(/\B(?=(\d{3})+(?!\d))/g, "'")}</span><span title="Splitter">${ic('dia')} ${String(Math.round(D.shards)).replace(/\B(?=(\d{3})+(?!\d))/g, "'")}</span></div></header>
     <div class="bag-layout"><aside class="bag-side">${side()}</aside><main class="bag-main">
     <div class="bag-bar"><div class="bag-tabrow"><nav aria-label="Gegenstandstyp">${categories()
       .map(([k, n]) => `<button class="acard bag-tab" data-group="${k}" aria-label="${n}" title="${n}">${k === 'all' ? '<span class="bag-allglyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' : `<canvas data-tab="${k}" aria-hidden="true"></canvas>`}</button>`)

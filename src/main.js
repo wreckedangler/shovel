@@ -974,7 +974,7 @@ function endless(msg = '') {
       <small>${esc(bio.name)} · ${STYLE_IC[L.style]} ${STYLE_NAME[L.style]}${L.chase ? ` · <span style="color:#ff7a6a">${{ wurm: 'Wurm jagt dich', decke: 'Einsturz', flut: 'Flut steigt', lava: 'Lava steigt' }[L.chase.kind]}</span>` : ''}</small></button>`);
   }
   show(`<div class="panel">
-    <div class="top"><button class="back" data-a="map">‹</button><h2>Endlose Tiefen</h2><span class="gems">Rekord ${E.best} · ${ic('gem')} ${D.gems.toLocaleString('de-CH')}</span></div>
+    <div class="top"><button class="back" data-a="map">‹</button><h2>Endlose Tiefen</h2><span class="gems">Rekord ${E.best} · ${ic('gem')} ${String(Math.round(D.gems)).replace(/\B(?=(\d{3})+(?!\d))/g, "'")}</span></div>
     <p class="note">Jede Tiefe wird aus dem Weltsamen erzeugt: neun Biome, vier Bauarten, immer neue Wege, Gegner, Münzen und Geheimkammern. Je tiefer, desto härter. Alle 5 Tiefen ein Schlüssel.</p>
     <div class="dcards">${cards.join('')}</div>
     <div class="row"><button class="big" data-a="eplay" data-id="${genId(seed, E.depth)}">Tiefe ${E.depth} betreten</button></div>
@@ -1062,7 +1062,7 @@ function title() {
     D.playDays >= 3 && Date.now() - (D.lastBackup || 0) > 7 * 864e5 ? '<button class="chip warn" data-a="options">Spielstand sichern</button>' : '',
   ].join('');
   show(`<div class="title home">
-    <div class="status"><span>${ic('gem')} ${D.gems.toLocaleString('de-CH')}</span><span>${ic('lock')} ${keys}</span><span>${ic('scroll')} ${completion(D)} %</span><span class="onl"${onlineCount() ? '' : ' hidden'}><i></i><b>${onlineCount()}</b><em> online</em></span><button class="iconbtn" data-a="options" aria-label="Optionen">${ic('gear')}</button></div>
+    <div class="status"><span>${ic('gem')} ${String(Math.round(D.gems)).replace(/\B(?=(\d{3})+(?!\d))/g, "'")}</span><span>${ic('lock')} ${keys}</span><span>${ic('scroll')} ${completion(D)} %</span><span class="onl"${onlineCount() ? '' : ' hidden'}><i></i><b>${onlineCount()}</b><em> online</em></span><button class="iconbtn" data-a="options" aria-label="Optionen">${ic('gear')}</button></div>
     <div data-a="logo">${logoImg()}</div>
     <button class="big play" data-a="continue" data-id="${next.id}">Abenteuer<small>Weiter: ${esc(next.id)} · ${esc(next.name)}</small></button>
     ${isOpen('daily') ? '' : '<!--'}<button class="tscard ${tsDone ? 'done' : ''}" data-a="tagesschacht"><b>Tagesschacht #${dayNumber()}</b><small>${tsDone ? `Heute geschafft: Stufe ${D.ts.end.k} ✓ · Serie ${tsStreak()}` : D.ts.date === dayKey() && D.ts.k > 1 ? `Läuft · Stufe ${D.ts.k}` : 'Heute noch offen · ein Leben'}</small>${tsDone ? '' : '<span class="badge">!</span>'}</button>${isOpen('daily') ? '' : '-->'}
