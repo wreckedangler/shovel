@@ -343,7 +343,7 @@ function pause() { mode = 'pause'; touchEl.hidden = true; pauseBtn.hidden = true
   <button data-a="restart">Neu starten</button>
   <button data-a="map">Zur Karte</button>
   ${toggles()}</div>`); }
-const keeperLevel='3-2',keeperX=86*16,keeperY=12*16;
+const keeperLevel='2-1',keeperX=64*16,keeperY=12*16;
 function keeperNear(g){return !g.isHidden(keeperX+5,keeperY+8)&&Math.abs(g.p.x-keeperX)<18&&Math.abs(g.p.y-keeperY)<11;}
 function drawKeeper(x,g){
   if(g.isHidden(keeperX+5,keeperY+8))return;
