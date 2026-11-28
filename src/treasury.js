@@ -93,7 +93,7 @@ export function treasury(msg = '') {
         </div></div></div>`;
   };
   C.show(`<div class="panel">
-    <div class="top"><button class="back" data-a="${C.back()}">‹</button><h2>Schatzkammer</h2><span class="gems">${ic('gem')} ${D.gems} · ${ic('dia')} ${D.shards}</span></div>
+    <div class="top"><button class="back" data-a="${C.back()}">‹</button><h2>Schatzkammer</h2><span class="gems">${ic('gem')} ${D.gems.toLocaleString('de-CH')} · ${ic('dia')} ${D.shards.toLocaleString('de-CH')}</span></div>
     <div class="pity"><span>Legendär garantiert in <b>${PITY - D.loot.pity}</b> Öffnungen</span><div class="bar"><i style="width:${D.loot.pity / PITY * 100}%"></i></div></div>
     <div class="chests">${CHESTS.map(card).join('')}</div>
     ${msg ? `<p class="msg">${msg}</p>` : ''}

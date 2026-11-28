@@ -849,3 +849,65 @@ body.bigui .note,body.bigui small,body.bigui .icard small{font-size:calc(13px * 
   .bag-bar{top:0}.bag-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
   .bag-main{border:0;padding:0;margin:0}
 }
+
+/* ===================================================================================
+   Gestaltungssystem (gleiche Sprache wie das Inventar): tiefes Schwarz, Haarlinien statt
+   schwerer Pixelrahmen, Gold nur als Akzent, ruhige Verläufe, Versalien mit Sperrung.
+   =================================================================================== */
+:root{--hair:#3b3122;--hair-hi:#b8975a;--card:radial-gradient(120% 90% at 50% 0%,#1b1712,transparent 70%),linear-gradient(180deg,#120f0b,#080605)}
+/* Karten aller Menüs */
+.inset,.detail,.stats div,.rows .gear,.achc,.wcard,.wardrobe .sc,.chestcard,.slot,.icard,.dcard,.srow,.cheat,.card,#preview,.eqpv #preview{
+  border-image:linear-gradient(var(--hair),var(--hair)) 1 / 1px;background-clip:border-box!important;background-origin:border-box!important;box-shadow:inset 0 0 0 1px #000a}
+.inset,.detail,.stats div,.rows .gear,.achc,.wcard,.wardrobe .sc,.cheat,.icard,.srow:not(.uniq),.dcard{background:var(--card)}
+.wcard.on,.achc.on,.wardrobe .sc.on,.icard.on,.cheat.on,.card.sel,.slot.on,.dcard.now,.chestcard.rar-urlicht,.icard.curse.on{
+  border-image:linear-gradient(var(--hair-hi),var(--hair-hi)) 1 / 1px}
+.card:hover,.wcard:hover,.chestcard:hover,.dcard:hover,.slot:hover{border-image:linear-gradient(var(--gold-dk),var(--gold-dk)) 1 / 1px}
+/* Eingabefelder: nur eine Grundlinie */
+.field input,.field textarea,.field select,.codebox{border:0!important;border-bottom:1px solid var(--hair)!important;border-image:none!important;background:linear-gradient(180deg,transparent,#0a0806)!important;padding:10px 4px!important}
+.field input:focus,.field textarea:focus,.field select:focus{border-bottom-color:var(--gold)!important}
+.field{font-size:10px;letter-spacing:.2em;color:var(--gold-dk)}
+/* Zurück- und Symbolknöpfe */
+button.back,.home .iconbtn{border:1px solid var(--hair-hi);border-image:none;background:radial-gradient(circle at 50% 40%,#1c1812,#080605);box-shadow:inset 0 0 0 1px #000}
+button.back:hover,.home .iconbtn:hover{border-color:var(--gold);box-shadow:inset 0 0 0 1px #000,0 0 12px #d4b46a33}
+/* Hauptknöpfe: schlanke Haarlinie mit Glanz statt dickem Ornamentrahmen */
+button.big{border:1px solid var(--hair-hi)!important;border-image:none!important;background:radial-gradient(80% 120% at 50% 0%,#d4b46a1c,transparent 70%),linear-gradient(180deg,#16120d,#090705)!important;box-shadow:inset 0 0 0 1px #000,0 0 18px #d4b46a14!important}
+button.big:hover,button.big:focus-visible{box-shadow:inset 0 0 0 1px #000,0 0 22px #d4b46a33!important}
+/* Abschnittstitel mit auslaufender Linie */
+h3.sub{display:flex;align-items:center;gap:10px;margin:18px 0 8px;font-size:10px;letter-spacing:.22em;color:var(--gold-dk);font-weight:400}
+h3.sub::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--hair-hi),transparent)}
+.note{font-size:13px;line-height:1.5;color:var(--mute)}
+.msg{border-image:linear-gradient(90deg,transparent,var(--hair-hi),transparent) 1}
+/* Einstellungen: Zeilen mit Wert rechts */
+.orows{display:grid;margin:2px 0 6px;border-top:1px solid var(--hair)}
+:where(.orow){all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.orow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding:0 6px;border-bottom:1px solid var(--hair);transition:background .15s}
+.orow span{font-size:14px;color:var(--ink);letter-spacing:.02em}
+.orow b{display:inline-flex;align-items:center;gap:8px;font-weight:400;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
+.orow b::after{content:'›';font-size:16px;color:var(--gold-dk);letter-spacing:0}
+.orow.on b{color:var(--gold-hi)}
+.orow:hover,.orow:focus-visible{background:linear-gradient(90deg,transparent,#d4b46a14 30%,#d4b46a14 70%,transparent);outline:0}
+.orow:active{background:#d4b46a1f}
+/* Titelbildschirm */
+.home button.play,.home .tscard,.home .arenacard,.home .tile{border:1px solid var(--hair-hi)!important;border-image:none!important;box-shadow:inset 0 0 0 1px #000,0 0 0 1px #000!important}
+.home button.play{background:radial-gradient(80% 140% at 50% 0%,#d4b46a22,transparent 70%),linear-gradient(180deg,#17130e,#080605)!important}
+.home .tscard{border-color:#6a4aa0!important;background:radial-gradient(80% 140% at 50% 0%,rgba(122,58,208,.3),transparent 70%),linear-gradient(180deg,#120d18,#070509)!important}
+.home .arenacard{border-color:#8a3a30!important;background:radial-gradient(80% 140% at 50% 0%,rgba(200,40,40,.28),transparent 70%),linear-gradient(180deg,#170d0b,#080505)!important}
+.home .tile{border-color:var(--hair)!important;background:radial-gradient(circle at 50% 35%,#1d1913,#080605 75%)!important;letter-spacing:.18em!important;font-size:10px!important;color:var(--mute)!important}
+.home .tile:hover,.home .tile:focus-visible{border-color:var(--hair-hi)!important;color:var(--gold-hi)!important}
+.home .status{border-image:linear-gradient(90deg,transparent,var(--hair-hi),transparent) 1}
+/* Kopfzeilen: einheitliche Linie */
+.panel>.top,.panel .top:first-child{border-bottom:1px solid transparent;border-image:linear-gradient(90deg,transparent,var(--hair-hi) 20%,var(--hair-hi) 80%,transparent) 1}
+/* Kopf mit langem Zusatz (Edelsteine, Rekord): Titel behält volle Grösse, Zusatz rutscht darunter */
+@media(max-width:560px){
+  .top:has(>.gems){flex-wrap:wrap;row-gap:2px}
+  .top:has(>.gems)>h2{min-width:calc(100% - 64px)}
+  .top>.gems{width:100%;justify-content:flex-end;text-align:right;font-size:12px;letter-spacing:.08em;color:var(--mute)}
+}
+/* Titel-Kacheln: immer volle Reihen */
+.home .tiles{grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
+/* Levelkarten: Weltfarbe als sanfter Schein statt Kacheltextur */
+.card{background:radial-gradient(120% 90% at 30% 0%,var(--c1),transparent 70%),linear-gradient(180deg,#14110d,#080605)}
+/* Meldungen: schlank, höchstens drei gleichzeitig */
+.toast{padding:5px 14px;background:linear-gradient(90deg,transparent,rgba(8,6,5,.95) 12%,rgba(8,6,5,.95) 88%,transparent);border-image:linear-gradient(90deg,transparent,var(--hair-hi),transparent) 1}
+.toast b{font-size:11px;letter-spacing:.2em}.toast span{font-size:12px;color:var(--mute)}
+#toasts>.toast:nth-child(n+4){display:none}

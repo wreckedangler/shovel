@@ -974,7 +974,7 @@ function endless(msg = '') {
       <small>${esc(bio.name)} · ${STYLE_IC[L.style]} ${STYLE_NAME[L.style]}${L.chase ? ` · <span style="color:#ff7a6a">${{ wurm: 'Wurm jagt dich', decke: 'Einsturz', flut: 'Flut steigt', lava: 'Lava steigt' }[L.chase.kind]}</span>` : ''}</small></button>`);
   }
   show(`<div class="panel">
-    <div class="top"><button class="back" data-a="map">‹</button><h2>Endlose Tiefen</h2><span class="gems">Rekord ${E.best} · ${ic('gem')} ${D.gems}</span></div>
+    <div class="top"><button class="back" data-a="map">‹</button><h2>Endlose Tiefen</h2><span class="gems">Rekord ${E.best} · ${ic('gem')} ${D.gems.toLocaleString('de-CH')}</span></div>
     <p class="note">Jede Tiefe wird aus dem Weltsamen erzeugt: neun Biome, vier Bauarten, immer neue Wege, Gegner, Münzen und Geheimkammern. Je tiefer, desto härter. Alle 5 Tiefen ein Schlüssel.</p>
     <div class="dcards">${cards.join('')}</div>
     <div class="row"><button class="big" data-a="eplay" data-id="${genId(seed, E.depth)}">Tiefe ${E.depth} betreten</button></div>
@@ -1221,17 +1221,17 @@ function options(msg = '') {
     <label class="field">Dein Name (sichtbar für andere)<input id="name" maxlength="16" value="${esc(D.name)}" placeholder="z. B. Raphi"></label>
     ${toggles()}
     <h3 class="sub">Grafik und Zugänglichkeit</h3>
-    <div class="row toggles">
-      <button data-a="quality">Grafik: ${{ auto: 'Automatisch', hoch: 'Hoch', niedrig: 'Sparsam' }[D.quality]}</button>
-      <button data-a="a11y" data-id="symbols" class="${A.symbols ? 'on' : ''}">Symbole statt nur Farben ${A.symbols ? 'an' : 'aus'}</button>
-      <button data-a="a11y" data-id="shake" class="${A.shake < 1 ? 'on' : ''}">Bildwackeln ${A.shake >= 1 ? 'voll' : A.shake > 0 ? 'wenig' : 'aus'}</button>
-      <button data-a="a11y" data-id="flash" class="${!A.flash ? 'on' : ''}">Blitze ${A.flash ? 'an' : 'aus'}</button>
-      <button data-a="a11y" data-id="uiScale">Schrift ${A.uiScale > 1 ? 'gross' : 'normal'}</button>
-      ${isTouch ? `<button data-a="a11y" data-id="swapAB" class="${A.swapAB ? 'on' : ''}">A/B ${A.swapAB ? 'getauscht' : 'normal'}</button>` : ''}
-      <button data-a="autopogo" class="${D.autoPogo !== false ? 'on' : ''}">Schaufel-Sprung: ${D.autoPogo !== false ? 'B im Fallen' : 'nur ▼ halten'}</button>
+    <div class="orows">
+      ${orow('data-a="quality"', 'Grafik', { auto: 'Automatisch', hoch: 'Hoch', niedrig: 'Sparsam' }[D.quality])}
+      ${orow('data-a="a11y" data-id="symbols"', 'Symbole statt Farben', A.symbols ? 'An' : 'Aus', A.symbols)}
+      ${orow('data-a="a11y" data-id="shake"', 'Bildwackeln', A.shake >= 1 ? 'Voll' : A.shake > 0 ? 'Wenig' : 'Aus', A.shake < 1)}
+      ${orow('data-a="a11y" data-id="flash"', 'Blitze', A.flash ? 'An' : 'Aus', !A.flash)}
+      ${orow('data-a="a11y" data-id="uiScale"', 'Schrift', A.uiScale > 1 ? 'Gross' : 'Normal')}
+      ${isTouch ? orow('data-a="a11y" data-id="swapAB"', 'Tasten A/B', A.swapAB ? 'Getauscht' : 'Normal', A.swapAB) : ''}
+      ${orow('data-a="autopogo"', 'Schaufel-Sprung', D.autoPogo !== false ? 'B im Fallen' : 'Nur ▼ halten', D.autoPogo !== false)}
     </div>
     <h3 class="sub">Test</h3>
-    <div class="row toggles"><button data-a="aistrength" class="${aiLevelOf(D.ai) !== AI_DEFAULT ? 'on' : ''}">KI-Stärke der Bosse: ${AI_LEVELS[aiLevelOf(D.ai)]}</button></div>
+    <div class="orows">${orow('data-a="aistrength"', 'KI-Stärke der Bosse', AI_LEVELS[aiLevelOf(D.ai)], aiLevelOf(D.ai) !== AI_DEFAULT)}</div>
     <p class="note">${AI_HINT[aiLevelOf(D.ai)]} Gilt ab dem nächsten Start eines Levels. Abweichend vom Standard (Ritter) werden keine Geister hochgeladen; der Tagesschacht spielt immer mit Ritter.</p>
     <h3 class="sub">Spielstand sichern</h3>
     <p class="note">${save.loadedFrom === 'sicherung' ? '<b style="color:#ff9a80">Der Spielstand wurde aus der Notfall-Kopie wiederhergestellt.</b> ' : ''}Der Browser kann gespeicherte Daten löschen (Safari nach 7 Tagen ohne Besuch). Sichere deinen Spielstand als Code, z. B. in deinen Notizen.${D.lastBackup ? ` Letzte Sicherung: ${new Date(D.lastBackup).toLocaleDateString('de-CH')}.` : ' Noch nie gesichert.'}</p>
@@ -1258,12 +1258,14 @@ function options(msg = '') {
     D.name = r.name; save.write();
   });
 }
-const toggles = () => `<div class="row toggles">
-  <button data-a="sfx" class="${D.sfx ? 'on' : ''}">Effekte ${D.sfx ? 'an' : 'aus'}</button>
-  <button data-a="music" class="${D.music ? 'on' : ''}">Musik ${D.music ? 'an' : 'aus'}</button>
-  ${isTouch ? `<button data-a="stick" class="${D.stick ? 'on' : ''}">Links: ${D.stick ? 'Daumen-Stick' : 'Pfeiltasten'}</button>
-  <button data-a="vibrate" class="${D.vibrate ? 'on' : ''}">Vibration ${D.vibrate ? 'an' : 'aus'}</button>
-  <button data-a="fullscreen" class="${D.fullscreen ? 'on' : ''}">Vollbild ${D.fullscreen ? 'an' : 'aus'}</button>` : ''}</div>`;
+// Einstellungszeile: Bezeichnung links, Wert rechts (wie in grossen Rollenspielen)
+const orow = (attrs, label, value, on) => `<button class="acard orow${on ? ' on' : ''}" ${attrs}><span>${label}</span><b>${value}</b></button>`;
+const toggles = () => `<div class="orows">
+  ${orow('data-a="sfx"', 'Effekte', D.sfx ? 'An' : 'Aus', D.sfx)}
+  ${orow('data-a="music"', 'Musik', D.music ? 'An' : 'Aus', D.music)}
+  ${isTouch ? `${orow('data-a="stick"', 'Steuerung links', D.stick ? 'Daumen-Stick' : 'Pfeiltasten', D.stick)}
+  ${orow('data-a="vibrate"', 'Vibration', D.vibrate ? 'An' : 'Aus', D.vibrate)}
+  ${orow('data-a="fullscreen"', 'Vollbild', D.fullscreen ? 'An' : 'Aus', D.fullscreen)}` : ''}</div>`;
 
 let resetArm = 0;
 ui.addEventListener('click', async e => {
@@ -1368,8 +1370,8 @@ ui.addEventListener('click', async e => {
       save.write(); sfx('legend');
       forge(); return gearReveal(k, nx);
     }
-    case 'stick': D.stick = !D.stick; save.write(); applyControls(); b.outerHTML = toggles().match(/<button data-a="stick".*?<\/button>/s)[0]; return;
-    case 'vibrate': D.vibrate = !D.vibrate; save.write(); haptic('hit'); b.outerHTML = toggles().match(/<button data-a="vibrate".*?<\/button>/s)[0]; return;
+    case 'stick': D.stick = !D.stick; save.write(); applyControls(); b.outerHTML = toggles().match(/<button class="orow[^"]*" data-a="stick".*?<\/button>/s)[0]; return;
+    case 'vibrate': D.vibrate = !D.vibrate; save.write(); haptic('hit'); b.outerHTML = toggles().match(/<button class="orow[^"]*" data-a="vibrate".*?<\/button>/s)[0]; return;
     case 'aistrength': D.ai = (aiLevelOf(D.ai) + 1) % AI_LEVELS.length; save.write(); return options('KI-Stärke: ' + AI_LEVELS[D.ai]);
     case 'autopogo': D.autoPogo = D.autoPogo === false; save.write(); return options(D.autoPogo ? 'B im Fallen löst den Schaufel-Sprung aus. ▼ halten geht weiterhin.' : 'Schaufel-Sprung nur noch mit ▼ halten.');
     case 'quality': D.quality = { auto: 'hoch', hoch: 'niedrig', niedrig: 'auto' }[D.quality] || 'auto'; save.write(); applyA11y(); return options();
@@ -1383,9 +1385,9 @@ ui.addEventListener('click', async e => {
     case 'cloudkey': return options(`Dein Cloud-Schlüssel: <b style="user-select:all;-webkit-user-select:all">${esc(cloudToken())}</b>`);
     case 'cloudload': { const t = ($('#cloudkey').value || '').trim(); if (t.length < 24) return options('Schlüssel zu kurz.'); const row = await cloudLoad(t); if (!row) return options('Unter diesem Schlüssel liegt nichts.');
       try { await save.importCode(row.data); D.cloudToken = t; save.write(); applyA11y(); return options(`Spielstand vom ${new Date(row.updated_at).toLocaleString('de-CH')} geladen.`); } catch (err) { return options(esc(err.message)); } }
-    case 'fullscreen': D.fullscreen = !D.fullscreen; save.write(); if (!D.fullscreen && document.fullscreenElement) document.exitFullscreen().catch(() => {}); b.outerHTML = toggles().match(/<button data-a="fullscreen".*?<\/button>/s)[0]; return;
-    case 'sfx': D.sfx = !D.sfx; save.write(); setAudio(D.sfx, D.music); b.outerHTML = toggles().match(/<button data-a="sfx".*?<\/button>/)[0]; return;
-    case 'music': D.music = !D.music; save.write(); setAudio(D.sfx, D.music); b.outerHTML = toggles().match(/<button data-a="music".*?<\/button>/)[0]; return;
+    case 'fullscreen': D.fullscreen = !D.fullscreen; save.write(); if (!D.fullscreen && document.fullscreenElement) document.exitFullscreen().catch(() => {}); b.outerHTML = toggles().match(/<button class="orow[^"]*" data-a="fullscreen".*?<\/button>/s)[0]; return;
+    case 'sfx': D.sfx = !D.sfx; save.write(); setAudio(D.sfx, D.music); b.outerHTML = toggles().match(/<button class="orow[^"]*" data-a="sfx".*?<\/button>/s)[0]; return;
+    case 'music': D.music = !D.music; save.write(); setAudio(D.sfx, D.music); b.outerHTML = toggles().match(/<button class="orow[^"]*" data-a="music".*?<\/button>/s)[0]; return;
     case 'import': {
       const g = await decodeGhost($('#code').value);
       if (!g || !levelById(g.level)) return options('Das ist kein gültiger Geist-Code.');
