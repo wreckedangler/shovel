@@ -1,7 +1,7 @@
 // Schatzkammer: Truhen kaufen und öffnen, Sammlung (Relikte und Aussehen).
-import { rarName, CHESTS, RAR, PITY, RELICS, COSMETICS, ITEMS, itemById, openChest, owned, RELIC_ART, RELIC_PAL } from './loot.js';
-import { uniqueById, effectText, slotName, SLOTS, UNIQUES, SETS, setPieces } from './armor.js';
-import { weaponById, CHEST_WEAPONS } from './weapons.js';
+import { rarName, CHESTS, RAR, PITY, itemById, openChest, RELIC_ART, RELIC_PAL } from './loot.js';
+import { uniqueById, effectText, slotName } from './armor.js';
+import { weaponById } from './weapons.js';
 
 let C; // Kontext aus main.js: { D, save, sfx, haptic, show, ic, serifImg, S, R, esc, back, checkAch }
 export function initTreasury(ctx) { C = ctx; }
@@ -98,7 +98,7 @@ export function treasury(msg = '') {
     <div class="chests">${CHESTS.map(card).join('')}</div>
     ${msg ? `<p class="msg">${msg}</p>` : ''}
     <p class="note">Doppelte Gegenstände und volle Relikte werden zu Splittern ${ic('dia')}. Mit Splittern schmiedest du die Stufen 7 bis 12. Fehlende Gegenstände fallen doppelt so oft wie Duplikate. 10 Truhen kosten so viel wie 9.</p>
-    <div class="row"><button data-a="collection">${ic('rune')} Sammlung</button></div>
+    <div class="row"><button data-a="collection">${ic('rune')} Inventar</button></div>
   </div>`);
 }
 
@@ -255,57 +255,4 @@ function revealMany(rs, fromId) {
     if (e.target.closest('[data-l]')) { el.remove(); busy = false; C.checkAch(); treasury(); }
   });
   treasury();
-}
-
-/* ---------- Sammlung ---------- */
-export function collection(msg = '') {
-  const { D, ic, esc } = C;
-  const slots = D.relicSlots.map((id, i) => id
-    ? `<button class="slot on" data-t="unslot" data-i="${i}">${canvasImg(itemIcon(id, 3))}<small>${esc(itemById(id).name)}</small><em>Stufe ${D.relics[id]}</em></button>`
-    : `<div class="slot"><small>leerer Platz</small></div>`).join('');
-  const relic = r => {
-    const l = D.relics[r.id] || 0, on = D.relicSlots.includes(r.id);
-    return l ? `<button class="icard r${r.rar} ${on ? 'on' : ''}" data-t="slot" data-id="${r.id}">${canvasImg(itemIcon(r.id, 2))}<div><b>${esc(r.name)}</b><small>${esc(r.desc(l))}</small><span class="pips">${[1, 2, 3].map(k => `<i class="${k <= l ? 'on' : ''}"></i>`).join('')}</span></div></button>`
-      : `<div class="icard r${r.rar} unk">${canvasImg(itemIcon(r.id, 2, true))}<div><b>???</b><small style="color:${RAR[r.rar].col}">${rarName(r.rar, C.D.a11y.symbols)}</small></div></div>`;
-  };
-  const cos = kind => COSMETICS.filter(c => c.kind === kind).map(c => D.cosmetics[c.id]
-    ? `<button class="icard r${c.rar} ${D.look[kind] === c.id ? 'on' : ''}" data-t="look" data-k="${kind}" data-id="${c.id}">${canvasImg(itemIcon(c.id, 2))}<div><b>${esc(c.name)}</b><small style="color:${RAR[c.rar].col}">${rarName(c.rar, C.D.a11y.symbols)}</small></div></button>`
-    : `<div class="icard r${c.rar} unk">${canvasImg(itemIcon(c.id, 2, true))}<div><b>???</b><small style="color:${RAR[c.rar].col}">${rarName(c.rar, C.D.a11y.symbols)}</small></div></div>`).join('');
-  const have = ITEMS.filter(i => i.kind === 'relikt' ? D.relics[i.id] : owned(D, i)).length;
-  const gearCard = (it, have2, desc) => have2
-    ? `<div class="icard r${it.rar}">${canvasImg(itemIcon(it.id, 2))}<div><b>${esc(it.name)}</b><small style="color:${RAR[it.rar].col}">${rarName(it.rar, C.D.a11y.symbols)}</small><small>${esc(desc)}</small></div></div>`
-    : `<div class="icard r${it.rar} unk">${canvasImg(itemIcon(it.id, 2, true))}<div><b>???</b><small style="color:${RAR[it.rar].col}">${rarName(it.rar, C.D.a11y.symbols)}</small></div></div>`;
-  const pieces = SLOTS.map(sl => { const list = UNIQUES.filter(u => u.slot === sl.id && !u.set).sort((a, b) => a.rar - b.rar); return `<h3 class="sub">${esc(sl.name)} · ${list.filter(u => D.pieces && D.pieces[u.id]).length}/${list.length}</h3><div class="igrid">${list.map(u => gearCard(u, D.pieces && D.pieces[u.id], effectText(u.fx))).join('')}</div>`; }).join('');
-  const sets = Object.entries(SETS).map(([id,set]) => {
-    const parts = setPieces(id), count = parts.filter(part => D.pieces[part]).length;
-    const rank = uniqueById(parts[0]).rar;
-    return `<div class="icard"><div><b>${count ? esc(set.name) : '???'} · ${count}/4</b>
-      <small style="color:${RAR[rank].col}">${rarName(rank,C.D.a11y.symbols)}</small>
-      <div>${parts.map(part => canvasImg(itemIcon(part,2,!D.pieces[part]))).join('')}</div>
-      ${count ? `<small>${esc(set.txt)}</small>` : ''}</div></div>`;
-  }).join('');
-  const cws = CHEST_WEAPONS.slice().sort((a, b) => a.lr - b.lr).map(w => gearCard({ id: w.id, name: w.name, rar: w.lr }, D.weapons[w.id], w.perk)).join('');
-  C.show(`<div class="panel">
-    <div class="top"><button class="back" data-a="treasury">‹</button><h2>Sammlung</h2><span class="gems">${have} / ${ITEMS.length} · ${ic('dia')} ${D.shards}</span></div>
-    <h3 class="sub">Relikt-Plätze</h3><div class="slots">${slots}</div>
-    <p class="note">Tippe ein Relikt an, um es anzulegen. Drei passen gleichzeitig. Doppelte Funde heben es bis Stufe 3.</p>
-    <div class="igrid">${RELICS.map(relic).join('')}</div>
-    <h3 class="sub">Spur</h3><div class="igrid">${cos('spur')}</div>
-    <h3 class="sub">Färbung</h3><div class="igrid">${cos('farbe')}</div>
-    <h3 class="sub">Aura</h3><div class="igrid">${cos('aura')}</div>
-    <p class="note">Rüstungsteile legst du in der Ausrüstung an.</p>${pieces}
-    <h3 class="sub">Rüstungssets</h3><div class="igrid">${sets}</div>
-    <h3 class="sub">Truhen-Waffen</h3><div class="igrid">${cws}</div>
-    ${msg ? `<p class="msg">${msg}</p>` : ''}
-  </div>`);
-}
-export function collectionClick(b) {
-  const t = b.dataset.t, { D } = C; if (!t) return false;
-  if (t === 'unslot') { D.relicSlots[+b.dataset.i] = null; }
-  else if (t === 'slot') {
-    const id = b.dataset.id, at = D.relicSlots.indexOf(id);
-    if (at >= 0) D.relicSlots[at] = null;
-    else { const free = D.relicSlots.indexOf(null); if (free < 0) { C.sfx('nope'); collection('Alle drei Plätze sind belegt. Lege zuerst ein Relikt ab.'); return true; } D.relicSlots[free] = id; }
-  } else if (t === 'look') { const k = b.dataset.k; D.look[k] = D.look[k] === b.dataset.id ? null : b.dataset.id; }
-  C.save.write(); C.sfx('click'); collection(); return true;
 }

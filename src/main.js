@@ -5,7 +5,7 @@ import { HUNTS } from './hunts.js';
 import { LEVELS, WORLDS, levelById, ghostKey } from './levels.js';
 import { THEMES } from './themes.js';
 import { TIERS, SHOVEL, PRICE, AVAILABLE, MATS, MAT_COST, MAT_DROP } from './gear.js';
-import { SLOTS, SLOT_IDS, UNIQUES, uniqueById, armorStats, tierPerk, piecePrice, effectText, slotName, BOSS_REWARD, EFFECTS, SETS, setPieces, GRUND_CAP } from './armor.js';
+import { SLOT_IDS, uniqueById, tierPerk, piecePrice, effectText, slotName, BOSS_REWARD, SETS, setPieces, GRUND_CAP } from './armor.js';
 import { duelDeeds } from './sets.js';
 import { Renderer } from './render.js';
 import { initInput, pollInput, clearInput, setStickMode } from './input.js';
@@ -24,7 +24,7 @@ import { startPresence, onOnline, onlineCount } from './presence.js';
 import * as S from './sprites.js';
 import { initSkin, ic, logoImg, refreshLogo, serifImg } from './ui-skin.js';
 import { CHEATS, cheatByCode, activeCheats, playCheats } from './cheats.js';
-import { relicMods, SHARD_PRICE, CHESTS, RAR, grantItem, rarName } from './loot.js';
+import { relicMods, SHARD_PRICE, CHESTS, RAR, grantItem } from './loot.js';
 import { generateLevel, BIOMES, STYLE_NAME as STYLE_NAME0 } from './gen.js';
 const STYLE_NAME = { ...STYLE_NAME0, arena: 'Wächter' };
 const bioName = L => L.biome || (BIOMES.find(b => b.id === L.theme) || {}).name || '';
@@ -33,11 +33,12 @@ import { cleanName, isWuTangAnswer } from './names.js';
 import { CONFIG } from './config.js';
 import { GEN_VERSION } from './gen.js';
 import { dayKey, dayNumber, daySeed, stageDepth, depthStage, msUntilTomorrow, MSG_A, MSG_B, msgText, encodeMark, decodeMark, shareText } from './daily.js';
-import { initTreasury, treasury, treasuryClick, collection, collectionClick } from './treasury.js';
+import { createInventory } from './inventory.js';
+import { initTreasury, treasury, treasuryClick } from './treasury.js';
 import { initArena, arenaHub, arenaClick, arenaHud, arenaResult, liveResult, liveLeave } from './arena-ui.js';
 import { Match, rankOf } from './arena.js';
 import {trialIds,trialRooms,trialHint,trialOpen,drawTrial,archiveIds} from './trials.js';
-import { WEAPONS, RARITY, weaponById, finishWeapons, hasRoyalChests } from './weapons.js';
+import { RARITY, weaponById, finishWeapons, hasRoyalChests } from './weapons.js';
 import { SECRET_WORLD, QUAL_WORLD } from './levels.js';
 import { ACH, SCARVES, LEVEL_INFO, TOTAL_COINS, rankFor, RANK_ORDER, completion, totalCoins, coinsOf, today, yesterday } from './progress.js';
 
@@ -50,6 +51,7 @@ const R = new Renderer(ctx);
 let VH = 180, VW = 320;
 const D = save.d;
 let lastMenu = 'title';
+let inventorySubpage = '';
 const T_ = 16;
 // Ausrüstungsmodell 3: jedes gefundene Stück hat seine eigene, aufwertbare Stufe (D.pieceLvl, sonst Startstufe)
 const pieceLvl = id => { const it = uniqueById(id); return it ? Math.min(it.cap, Math.max(0, D.pieceLvl[id] ?? it.start)) : 0; };
@@ -518,14 +520,14 @@ function achs() {
 function wardrobe(msg = '') {
   mode = 'menu';
   show(`<div class="panel">
-    <div class="top"><button class="back" data-a="map">‹</button><h2>Garderobe</h2><span class="gems">Schal</span></div>
+    <div class="top"><button class="back" data-a="${inventorySubpage === 'wardrobe' ? 'inventory-return' : lastMenu === 'title' ? 'title' : 'map'}" aria-label="Zurück">‹</button><h2>Garderobe</h2><span class="gems">Schal</span></div>
     <div class="wardrobe">${SCARVES.map(sc => { const ok = sc.ok(D); return `<button class="sc ${D.scarf === sc.id ? 'on' : ''} ${ok ? '' : 'locked'}" data-a="${ok ? 'scarf' : 'nope'}" data-id="${sc.id}">
       <canvas data-sc="${sc.id}" width="168" height="96"></canvas><b>${esc(sc.name)}</b><small>${ok ? (D.scarf === sc.id ? 'Getragen' : 'Anziehen') : esc(sc.need)}</small></button>`; }).join('')}</div>
     ${msg ? `<p class="msg">${msg}</p>` : ''}
   </div>`);
-  const id = ++forgeAnim;
+  const wardrobePanel = ui.querySelector('.wardrobe');
   const tick = () => {
-    if (id !== forgeAnim) return;
+    if (!wardrobePanel.isConnected) return;
     let any = false;
     for (const cv of document.querySelectorAll('[data-sc]')) {
       any = true; const keep = R.scarfStyle; R.scarfStyle = cv.dataset.sc;
@@ -672,34 +674,14 @@ function readFragment(id) {
 }
 function armory(msg = '') {
   mode = 'menu';
-  const n = WEAPONS.filter(w => D.weapons[w.id]).length;
-  const card = w => {
-    const have = D.weapons[w.id], r = RARITY[w.rar], on = D.weapon === w.id;
-    if (!have) return `<div class="wcard locked ${w.rar}"><div class="wi"><canvas data-icon="${w.id}" class="sil"></canvas></div>
-      <div><small style="color:${r.col}">${w.secret ? '???' : r.name}</small><b>???</b><p>${esc(w.hint)}</p></div></div>`;
-    return `<div class="wcard ${w.rar} ${on ? 'on' : ''}" style="--c:${r.col}"><div class="wi"><canvas data-icon="${w.id}"></canvas></div>
-      <div><small style="color:${r.col}">${r.name} · ${esc(TIERS[weaponLvl(w.id)].name)} (bis ${esc(TIERS[w.cap].name)})</small><b>${esc(w.name)}</b><p>${esc(w.perk)}</p>
-      <button data-a="equip" data-id="${w.id}">${on ? 'Ausgerüstet ' + ic('check') : 'Ausrüsten'}</button></div></div>`;
-  };
-  const deeds = WEAPONS.filter(w => !w.chest), chest = WEAPONS.filter(w => w.chest).sort((a, b) => b.lr - a.lr);
-  show(`<div class="panel">
-    <div class="top"><button class="back" data-a="forge">‹</button><h2>Waffenkammer</h2><span class="gems">${n} / ${WEAPONS.length}</span></div>
-    <p class="note">Jede Waffe hat ihre eigene Stufe: sie bestimmt Schaden, Reichweite und Graben. In der Schmiede wertest du die angelegte Waffe auf, bis zu ihrer Höchststufe.</p>
-    <div class="row"><button data-a="equip" data-id="">${D.weapon ? 'Grundschaufel nehmen' : 'Grundschaufel in der Hand'}</button></div>
-    <h3 class="sub">Verbotene Rüstkammer</h3><p>Westschacht nach Jagd 4-10. Die drei Archive öffnen nach den Meisterduellen D-6 und D-7.</p>
+  show(`<div class="panel"><div class="top"><button class="back" data-a="${inventorySubpage === 'trials-menu' ? 'inventory-return' : 'armory'}" aria-label="Zurück zum Inventar">‹</button><h2>Verbotene Rüstkammer</h2></div>
+    <p>Westschacht nach Jagd 4-10. Die drei Archive öffnen nach den Meisterduellen D-6 und D-7.</p>
     <div class="row">${trialIds.map(id=>`<button data-a="trial" data-id="${id}" ${trialOpen(id,D)?'':'disabled'}>${D.cleared[id]?'✓ ':''}${trialRooms[id].name}</button>`).join('')}</div>
     ${archiveIds.every(id=>D.cleared[id]) && !trialOpen('V-6',D) ? `<h3 class="sub">Lesepult · ${lecternProgress}/3</h3>
       <p>Die Inschrift lautet: „Erst blüht der Garten. Dann steigt die Flut. Zuletzt krönt sich das Meer.“</p>
       <div class="row">${['V-4','V-5','V-3'].map(id=>`<button data-a="fragment" data-id="${id}">${fragments[id]}</button>`).join('')}</div>` : ''}
     ${msg ? `<p class="msg">${msg}</p>` : ''}
-    <h3 class="sub">Waffen der Taten · ${deeds.filter(w => D.weapons[w.id]).length}/${deeds.length}</h3>
-    <p class="note">Diese kann man nicht kaufen. Jede verlangt eine besondere Tat.</p>
-    <div class="wgrid">${deeds.map(card).join('')}</div>
-    <h3 class="sub">Truhen-Waffen · ${chest.filter(w => D.weapons[w.id]).length}/${chest.length}</h3>
-    <p class="note">Sie liegen in den Truhen der Schatzkammer. Starke Waffen haben einen Haken.</p>
-    <div class="wgrid">${chest.map(card).join('')}</div>
   </div>`);
-  for (const cv of document.querySelectorAll('[data-icon]')) drawIcon(cv, cv.dataset.icon, 3);
 }
 
 /* ---------- Menüs ---------- */
@@ -1089,9 +1071,7 @@ function title() {
     <div class="tiles">
       ${tile('endless', 'rune', 'Tiefen', D.endless.best ? `<em>${D.endless.best}</em>` : '', 'endless')}
       ${tile('treasury', 'dia', 'Truhen', keys ? `<i class="badge">${keys}</i>` : '', 'chests')}
-      ${tile('forge', 'anvil', 'Ausrüstung', '', 'forge')}
-      ${tile('collection', 'star', 'Sammlung', '', 'chests')}
-      ${tile('armory', 'sword', 'Waffen', `<em>${Object.keys(D.weapons).length}/${WEAPONS.length}</em>`, 'weapons')}
+      ${tile('forge', 'anvil', 'Inventar', '', isOpen('weapons') || isOpen('chests') ? '' : 'forge')}
       ${tile('achs', 'trophy', 'Erfolge', `<em>${Object.keys(D.ach).length}/${ACH.length}</em>`)}
     </div>
     <div class="foot"><button data-a="wardrobe">Garderobe</button><button data-a="cheats">Schummelbuch</button><button data-a="options">Optionen</button></div>
@@ -1138,7 +1118,7 @@ function map(sel, wi) {
     <div class="wtabs">${tabs}</div>
     <div class="cards">${cards}</div>
     <div id="detail">${sel ? '' : '<p class="note">Wähle ein Level.</p>'}</div>
-    <div class="row">${isOpen('chests') ? `<button class="treasurebtn" data-a="treasury">Schatzkammer${keyCount() ? ` <span class="badge">${keyCount()}</span>` : ''}</button><button data-a="collection">Sammlung</button>` : ''}${isOpen('forge') ? '<button data-a="forge">Ausrüstung</button>' : ''}${isOpen('weapons') ? `<button data-a="armory">Waffen ${Object.keys(D.weapons).length}/${WEAPONS.length}</button>` : ''}<button data-a="achs">Erfolge ${Object.keys(D.ach).length}/${ACH.length}</button><button data-a="options">Optionen</button></div>
+    <div class="row">${isOpen('chests') ? `<button class="treasurebtn" data-a="treasury">Schatzkammer${keyCount() ? ` <span class="badge">${keyCount()}</span>` : ''}</button>` : ''}${isOpen('forge') || isOpen('weapons') || isOpen('chests') ? '<button data-a="forge">Inventar</button>' : ''}<button data-a="achs">Erfolge ${Object.keys(D.ach).length}/${ACH.length}</button><button data-a="options">Optionen</button></div>
     <p class="note soon">Münzen ${totalCoins(D)}/${TOTAL_COINS} · ${endlessOpen() ? 'Endlose Tiefen offen: Tab ∞' : 'Schaffe 1-1, um die endlosen Tiefen zu öffnen'}</p>
   </div>`);
   if (sel) detail(sel);
@@ -1173,88 +1153,36 @@ function stage(cv, w, h, draw) {
   const x = t.getContext('2d'), old = R.x, oldT = R.t; R.x = x; R.t = menuT; draw(x); R.x = old; R.t = oldT;
   const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(t, 0, 0, cv.width, cv.height);
 }
-let forgeAnim = 0, forgeOpen = null;
-const pct = v => `${v >= 1 ? '+' : '−'}${Math.round(Math.abs(v - 1) * 100)} %`;
-const pieceName = (slot, v) => { const it = typeof v === 'string' && uniqueById(v); return it ? it.name : `${TIERS[v].name}-${slotName(slot)}`; };
-// Ausrüstung: Schaufel und vier Rüstungsteile schmieden und kombinieren
-function forge(msg = '') {
+const inventory = createInventory({
+  D, save, show, esc, ic, sfx, isOpen, pieceLvl, weaponLvl, equipGear, drawPiece,
+  back: () => lastMenu === 'title' ? 'title' : 'map',
+  portrait(cv, preview) {
+    const theme = THEMES.wald, bg = S.backdrop(theme, 48), floor = S.tileset(theme);
+    let phase = -1;
+    const draw = () => {
+      if (!cv.isConnected) return;
+      if (phase !== (menuT >> 3)) {
+        phase = menuT >> 3;
+        stage(cv, 72, 48, () => {
+          const x = R.x;
+          x.drawImage(bg.sky, 0, 0, 72, 48);
+          x.drawImage(bg.far, -78, 0); x.drawImage(bg.near, -218, 0);
+          for (let i = 0; i < 5; i++) x.drawImage(floor.top[i % 3], i * 16, 40);
+          const hero = preview ? S.hero(preview.gear, preview.tier, preview.weapon) : S.hero(lookOf(), handTier(), D.weapon);
+          R.figure(hero, 30, 26, 1, preview?.attack ? 3 : 0, menuT, 8);
+
+        });
+      }
+      if (!preview) requestAnimationFrame(draw);
+    };
+    draw();
+  }
+});
+function openInventory(group, from) {
   mode = 'menu';
-  const eq = equipGear(), A = armorStats(eq), RL = relicMods(D);
-  const buyBtn = (key, nx, price, sp, id = '', cap = 11) => {
-    if (nx >= TIERS.length) return '<span class="max">Höchste Stufe</span>';
-    if (nx > cap) return `<span class="max">${id ? 'Höchststufe dieses Stücks' : `Grundstücke enden bei ${esc(TIERS[GRUND_CAP].name)}`}</span>`;
-    if (nx >= AVAILABLE) return '';
-    const mc = MAT_COST[nx], afford = D.gems >= price && D.shards >= sp && matOk(nx);
-    return `<button class="forgebtn ${afford ? 'can' : 'off'}" data-a="buy" data-k="${key}" data-id="${id}"><span class="bl">${id ? 'Aufwerten' : 'Schmieden'}: <i style="color:${TIERS[nx].light}">${esc(TIERS[nx].name)}</i></span><span class="bp">${ic('gem')} ${price}${sp ? ` + ${ic('dia')} ${sp}` : ''}${mc ? ` + <i class="mat" style="--mc:${MATS[mc[0]].col}">${mc[1]} ${esc(MATS[mc[0]].name)}</i>` : ''}</span></button>`;
-  };
-  const pips = (cur, cap = 11) => `<span class="pips12">${TIERS.map((t, k) => `<i class="${k <= cur ? 'on' : k > cap ? 'x' : ''}" style="--c:${t.light}"></i>`).join('')}</span>`;
-  const wp0 = D.weapon && D.weapons[D.weapon] && weaponById(D.weapon);
-  const gu = D.gearUnlocked.shovel;
-  const shovelRow = wp0 ? (() => {
-    const lvl = weaponLvl(wp0.id), rc = RARITY[wp0.rar].col;
-    return `<div class="srow uniq" style="--rc:${rc}">
-      <canvas class="sic" data-wi="${wp0.id}"></canvas>
-      <div class="sinfo"><small>Hand · ${esc(TIERS[lvl].name)} · bis ${esc(TIERS[wp0.cap].name)}</small><b style="color:${rc}">${esc(wp0.name)}</b><p>${esc(wp0.perk)}</p>${pips(lvl, wp0.cap)}<small class="forged">${esc(SHOVEL[lvl].perk)} · Grundschaufel: ${esc(TIERS[gu].name)}</small></div>
-      <div class="sbtn">${buyBtn('hand', lvl + 1, PRICE[lvl + 1], SHARD_PRICE[lvl + 1] || 0, wp0.id, wp0.cap)}<button data-a="armory">Waffenkammer</button></div></div>`;
-  })() : `<div class="srow">
-      <canvas class="sic" data-si="${D.shovel}"></canvas>
-      <div class="sinfo"><small>Hand · Grundschaufel · bis ${esc(TIERS[Math.max(GRUND_CAP, gu)].name)}</small><b class="tn" style="--c:${TIERS[D.shovel].light}">${esc(TIERS[D.shovel].name)}</b><p>${esc(SHOVEL[D.shovel].perk)}</p>${pips(D.shovel, Math.max(GRUND_CAP, gu))}</div>
-      <div class="sbtn">${buyBtn('shovel', gu + 1, PRICE[gu + 1], SHARD_PRICE[gu + 1] || 0, '', Math.max(GRUND_CAP, gu))}<button data-a="armory">Waffenkammer</button></div>
-      ${D.gearUnlocked.shovel ? `<div class="chips">${TIERS.slice(0, D.gearUnlocked.shovel + 1).map((t, i) => `<button class="tier-pick" data-a="gear-tier" data-k="shovel" data-tier="${i}" title="${esc(t.name)}" aria-label="Schaufel aus ${esc(t.name)}" aria-pressed="${D.shovel === i}"><canvas class="gi ${i === D.shovel ? 'cur' : ''} own" data-gi="shovel:${i}" aria-hidden="true"></canvas></button>`).join('')}</div>` : ''}</div>`;
-  const slotRow = sl => {
-    const s = sl.id, v = D.equip[s], it = typeof v === 'string' && uniqueById(v), t = D[s];
-    const own = UNIQUES.filter(u => u.slot === s && D.pieces[u.id]), all = UNIQUES.filter(u => u.slot === s).length;
-    const cur = it ? pieceLvl(it.id) : v, cap = it ? it.cap : Math.max(GRUND_CAP, t), nx = (it ? cur : t) + 1;
-    const col = it ? RAR[it.rar].col : TIERS[v].light;
-    const range = u => `${TIERS[pieceLvl(u.id)].name} (bis ${TIERS[u.cap].name})`;
-    const picker = forgeOpen === s ? `<div class="picker">
-        <button class="pick ${!it ? 'on' : ''}" data-a="wear" data-k="${s}" data-id=""><canvas data-pi="${s}:${t}"></canvas><span><b>${esc(pieceName(s, t))}</b><small>Grundstück · ${esc(TIERS[t].name)} (bis ${esc(TIERS[Math.max(GRUND_CAP, t)].name)})</small><small>${esc(tierPerk(s, t))}</small></span></button>
-        ${own.map(u => `<button class="pick r${u.rar} ${v === u.id ? 'on' : ''}" data-a="wear" data-k="${s}" data-id="${u.id}" style="--rc:${RAR[u.rar].col}"><canvas data-pi="${s}:${u.id}"></canvas><span><b>${esc(u.name)}</b><small style="color:${RAR[u.rar].col}">${rarName(u.rar)} · ${esc(range(u))}</small><small>${esc(effectText(u.fx))}</small><small class="dim">${esc(tierPerk(s, pieceLvl(u.id)))}</small></span></button>`).join('')}
-        <p class="note">${own.length} / ${all} einzigartige Stücke gefunden. Jedes Stück wird einzeln aufgewertet und behält seine Stufe.</p></div>` : '';
-    return `<div class="srow ${it ? 'uniq r' + it.rar : ''}" style="--rc:${col}">
-      <canvas class="sic" data-pi="${s}:${v}"></canvas>
-      <div class="sinfo"><small>${esc(sl.name)} · ${esc(TIERS[cur].name)} · bis ${esc(TIERS[cap].name)}</small><b style="color:${col}">${esc(pieceName(s, v))}</b>
-        <p>${esc(it ? effectText(it.fx) : tierPerk(s, v))}</p>${pips(cur, cap)}${it ? `<small class="forged">${esc(tierPerk(s, cur))}</small>` : !it && v < t ? `<small class="forged">Geschmiedet bis ${esc(TIERS[t].name)}</small>` : ''}</div>
-      <div class="sbtn">${it ? buyBtn(s, nx, piecePrice(nx), Math.ceil((SHARD_PRICE[nx] || 0) / 3), it.id, it.cap) : buyBtn(s, nx, piecePrice(nx), Math.ceil((SHARD_PRICE[nx] || 0) / 3), '', Math.max(GRUND_CAP, t))}
-        <button data-a="slotpick" data-k="${s}" class="${forgeOpen === s ? 'on' : ''}">${forgeOpen === s ? 'Schliessen' : `Wechseln${own.length ? ` · ${own.length}` : ''}`}</button></div>
-      ${picker}</div>`;
-  };
-  const hp = A.hp + (RL.herz || 0);
-  const chips = Object.keys(A.fx).map(k => `<span class="fxchip ${EFFECTS[k].bad ? 'bad' : ''}">${esc(EFFECTS[k].txt(A.fx[k]))}</span>`).join('') + (A.set ? `<span class="fxchip set">Set: ${esc(SETS[A.set].name)}</span>` : '');
-  const wp = D.weapon && weaponById(D.weapon);
-  show(`<div class="panel">
-    <div class="top"><button class="back" data-a="map">‹</button><h2>Ausrüstung</h2><span class="gems">${ic('gem')} ${D.gems} · ${ic('dia')} ${D.shards}</span></div>
-    ${Object.values(D.mats).some(v => v > 0) ? `<p class="matrow">${Object.entries(MATS).map(([k, m]) => `<span style="--mc:${m.col}">${esc(m.name)}: <b>${D.mats[k] || 0}</b></span>`).join('')}</p>` : ''}
-    <div class="equip">
-      <div class="eqpv"><canvas id="preview" width="168" height="168"></canvas>
-        <div class="stats6">
-          <span><b>${hp}</b><small>Herzen</small></span><span><b>${Math.round((1 - A.kb) * 100)} %</b><small>Standfest</small></span>
-          <span><b>${A.spike}</b><small>Stachel&shy;schaden</small></span><span><b>${A.ward}</b><small>Schild</small></span>
-          <span><b>${A.air}</b><small>Luft&shy;sprünge</small></span><span><b>${pct(A.run)}</b><small>Tempo</small></span>
-        </div>
-        ${chips ? `<div class="fxchips">${chips}</div>` : ''}
-      </div>
-      <div class="slots5">${shovelRow}${SLOTS.map(slotRow).join('')}
-        <div class="srow"><div class="sinfo"><small>Relikte</small><b>${D.relicSlots.filter(Boolean).length} / 3 angelegt</b><p>Relikte, Rüstungsteile und Splitter ${ic('dia')} findest du in Truhen.</p></div><div class="sbtn"><button data-a="treasury">Schatzkammer</button><button data-a="collection">Sammlung</button></div></div>
-      </div></div>
-    ${msg ? `<p class="msg">${msg}</p>` : ''}
-  </div>`);
-  for (const cv of document.querySelectorAll('[data-pi]')) { const [sl, v] = cv.dataset.pi.split(':'); drawPiece(cv, sl, /^\d+$/.test(v) ? +v : v, 3); }
-  for (const cv of document.querySelectorAll('[data-si]')) { const ic2 = S.shovelIcon(+cv.dataset.si); cv.width = ic2.width * 3; cv.height = ic2.height * 3; const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(ic2, 0, 0, cv.width, cv.height); }
-  for (const cv of document.querySelectorAll('[data-gi]')) { const ic2 = S.shovelIcon(+cv.dataset.gi.split(':')[1]); cv.width = ic2.width * 2; cv.height = ic2.height * 2; const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(ic2, 0, 0, cv.width, cv.height); }
-  for (const cv of document.querySelectorAll('[data-wi]')) { if (cv.dataset.wi) drawIcon(cv, cv.dataset.wi, 3); else { const ic2 = S.shovelIcon(D.shovel); cv.width = ic2.width * 3; cv.height = ic2.height * 3; const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(ic2, 0, 0, cv.width, cv.height); } }
-  // Vorschau läuft animiert: Stand, Lauf und Hieb im Wechsel
-  const pv = $('#preview'), id = ++forgeAnim;
-  const tick = () => {
-    if (id !== forgeAnim || !pv.isConnected) return;
-    stage(pv, 42, 42, () => {
-      const ph = Math.floor(menuT / 90) % 3, hs = S.hero(lookOf(), handTier(), D.weapon);
-      R.figure(hs, 16, 20, 1, [0, 1, 3][ph], menuT, ph === 2 ? 8 - (menuT % 12) * 0.6 : 8, null, 0, 16, ph === 1 ? 2 : 0, 0);
-    });
-    requestAnimationFrame(tick);
-  };
-  tick();
+  inventory.open(group, from);
 }
+function forge(msg = '') { inventory.refresh(msg, !!msg); }
 
 // Grosse Enthüllung nach dem Schmieden
 function gearReveal(kind, t) {
@@ -1266,7 +1194,7 @@ function gearReveal(kind, t) {
     <h2>${esc(tier.name)}</h2><p class="perk">${esc(kind === 'shovel' ? SHOVEL[t].perk : tierPerk(kind, t))}</p>
     <div class="row"><button class="big" data-r="close">Stark!</button></div></div>`;
   document.body.appendChild(el);
-  const cv = el.querySelector('canvas'), id = ++forgeAnim;
+  const cv = el.querySelector('canvas');
   const tick = () => {
     if (!cv.isConnected) return;
     stage(cv, 50, 28, () => {
@@ -1337,6 +1265,7 @@ ui.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   unlockAudio();
   const a = b.dataset.a, id = b.dataset.id;
+  if (['wardrobe','treasury','trials-menu'].includes(a)) inventorySubpage = b.closest('.bag') && !b.hasAttribute('data-inv-back') ? a : '';
   if (a !== 'nope' && a !== 'buy') sfx('click');
   switch (a) {
     case 'title': return title();
@@ -1362,10 +1291,12 @@ ui.addEventListener('click', async e => {
     case 'curse': { if (!cursesOpen()) return; E0().curses = E0().curses || {}; E0().curses[id] = !E0().curses[id]; save.write(); sfx(E0().curses[id] ? 'troll' : 'click'); return endless(); }
     case 'hcstart': D.endless.hc = { on: true, seed: 1 + Math.floor(Math.random() * 999999), depth: 1, best: (D.endless.hc && D.endless.hc.best) || 0 }; save.write(); goFullscreen(); return startLevel(genId(D.endless.hc.seed, 1));
     case 'ereroll': D.endless.seed = 1 + Math.floor(Math.random() * 999999); D.endless.depth = 1; save.write(); return endless('Eine neue Welt wurde erschaffen.');
-    case 'collection': return collection();
+    case 'collection': return openInventory('all', ui.querySelector('.chests') ? 'treasury' : undefined);
     case 'map': goFullscreen(); return map();
-    case 'forge': return forge();
-    case 'armory': return armory();
+    case 'forge': return openInventory('all');
+    case 'inventory-return': inventorySubpage = ''; mode = 'menu'; return inventory.refresh();
+    case 'armory': return openInventory('hand');
+    case 'trials-menu': return armory();
     case 'achs': return achs();
     case 'wardrobe': return wardrobe();
     case 'scarf': D.scarf = id; save.write(); sfx('buy'); return wardrobe(`${esc(SCARVES.find(x => x.id === id).name)} angezogen.`);
@@ -1381,7 +1312,6 @@ ui.addEventListener('click', async e => {
     }
     case 'cheattoggle': D.cheatsOn[id] = !D.cheatsOn[id]; save.write(); sfx(D.cheatsOn[id] ? 'secret' : 'click'); return cheatbook();
     case 'logo': { const now = Date.now(); logoTaps = logoTaps.filter(t => now - t < 3000); logoTaps.push(now); if (logoTaps.length >= 7) { logoTaps = []; toggleRetro(); } return; }
-    case 'equip': D.weapon = id || null; save.write(); sfx('buy'); return armory(id ? `${esc(weaponById(id).name)} ausgerüstet.` : 'Grundschaufel in der Hand.');
     case 'options': return options();
     case 'pick': return map(id);
     case 'world': return map(null, +b.dataset.w);
@@ -1397,14 +1327,6 @@ ui.addEventListener('click', async e => {
     }
     case 'resume': return resume();
     case 'restart': return startLevel(level.id, curCodes);
-    case 'gear-tier': {
-      const k = b.dataset.k, tier = Number(b.dataset.tier);
-      if (k !== 'shovel' || !Number.isInteger(tier) || tier < 0 || tier > D.gearUnlocked[k]) return;
-      D[k] = tier; save.write();
-      forge();
-      ui.querySelector('[data-a="gear-tier"][data-k="' + k + '"][data-tier="' + tier + '"]')?.focus();
-      return;
-    }
     case 'buy': {
       if (b.dataset.k === 'hand') {
         // Waffe aufwerten (bis zu ihrer Höchststufe)
@@ -1440,13 +1362,6 @@ ui.addEventListener('click', async e => {
       if (!isSh && typeof D.equip[k] !== 'string') D.equip[k] = nx;
       save.write(); sfx('legend');
       forge(); return gearReveal(k, nx);
-    }
-    case 'slotpick': forgeOpen = forgeOpen === b.dataset.k ? null : b.dataset.k; return forge();
-    case 'wear': {
-      const k = b.dataset.k; if (!SLOT_IDS.includes(k)) return;
-      if (id && !D.pieces[id]) return sfx('nope');
-      D.equip[k] = id || D[k]; save.write(); sfx('buy');
-      return forge(`${esc(pieceName(k, id || D[k]))} angelegt.`);
     }
     case 'stick': D.stick = !D.stick; save.write(); applyControls(); b.outerHTML = toggles().match(/<button data-a="stick".*?<\/button>/s)[0]; return;
     case 'vibrate': D.vibrate = !D.vibrate; save.write(); haptic('hit'); b.outerHTML = toggles().match(/<button data-a="vibrate".*?<\/button>/s)[0]; return;
@@ -1506,15 +1421,15 @@ if (D.lastDay !== dayKey()) {
   if (online()) uploadDeaths(D.deathMap).then(ok => { if (ok) { D.deathMap = {}; save.write(); } });
 }
 // Handy-Tastatur: Eingabefeld sichtbar halten
-document.addEventListener('focusin', e => { if (e.target.matches('input, textarea, select')) setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300); });
+document.addEventListener('focusin', e => { if (!e.target.closest('.bag') && e.target.matches('input, textarea, select')) setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300); });
 applyA11y();
 tsRefresh();
-initTreasury({ D, save, sfx, haptic, show, ic, serifImg, S, R, esc, back: () => lastMenu, checkAch });
+initTreasury({ D, save, sfx, haptic, show, ic, serifImg, S, R, esc, back: () => inventorySubpage === 'treasury' ? 'inventory-return' : lastMenu, checkAch });
 initArena({ D, save, sfx, show, ic, esc, R, stage, toast, moment, grantKey, today, startMatch, gear: () => ({ shovel: handTier(), weapon: D.weapon, ...equipGear() }),
   startLive, inLive: () => !!liveDuel,
   menuT: () => menuT, setMenu: m => { lastMenu = m; }, inMenu: m => lastMenu === m && mode === 'menu' });
 ui.addEventListener('click', e => { const b = e.target.closest('[data-ar]'); if (b) { unlockAudio(); arenaClick(b); } });
-ui.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { unlockAudio(); treasuryClick(b) || collectionClick(b); } });
+ui.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { unlockAudio(); treasuryClick(b); } });
 if (/[?&]debug/.test(location.search)) window.__sh = { get game() { return game; }, startLevel: id => startLevel(id), title: () => title(), get match() { return match; } };
 splash();
 refreshLogo(() => { if (mode === 'menu' && document.querySelector('.title')) title(); else if (document.querySelector('.splash')) splash(); });
