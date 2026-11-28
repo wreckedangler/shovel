@@ -2,9 +2,15 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { setPieces, uniqueById, UNIQUES } from '../src/armor.js';
 import { WEAPONS } from '../src/weapons.js';
+import { isWuTangAnswer } from '../src/names.js';
 import { archiveIds, trialOpen, trialRooms } from '../src/trials.js';
 
 const ranks = ['gewoehnlich', 'selten', 'episch', 'legendaer', 'mythisch', 'uralt', 'verboten'];
+for (const answer of ['Wutangclan', 'WuTangClan', 'WuTang-Clan', 'Wu Tang Clan', 'WU—TANG_CLAN!',
+  'W.U. T.A.N.G. C.L.A.N.', '👐 Wu‑Tang 🐝 Clan 👐', 'Mit dem Wu-Tang-Klan!', 'the Wu-Tang',
+  'ＷｕＴａｎｇＣｌａｎ', 'Wu/Tang/Clan', 'Wu-Tang']) assert(isWuTangAnswer(answer), answer);
+for (const answer of ['', 'Clan', 'Wu', 'ein anderer Clan', 'Vorwutangclan', 'Wu-Tang-Clandestine'])
+  assert.equal(isWuTangAnswer(answer), false, answer);
 assert.deepEqual(ranks.map(rank => WEAPONS.filter(w => w.rar === rank).length), [9,8,9,7,5,5,2]);
 assert.deepEqual(ranks.map((_,rank) => UNIQUES.filter(u => u.rar === rank).length), [28,24,32,20,8,0,8]);
 

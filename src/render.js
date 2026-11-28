@@ -552,9 +552,10 @@ export class Renderer {
     else if (pose === 0) bob = ((this.t + px) >> 5) & 1 ? 0 : 1;
     const Y = Y0;
     const U = hs.shU[i], H = hs.shH[i], Dn = hs.shD[i];
+    const gripOffset = (H.height - 7) >> 1;
     if (hs.scarf && !white) this.scarf(hs, X, Y + bob, face, pose, vx, vy);
     if (hs.fxs && !white) for (const f of hs.fxs) this.fx(f[0], X, Y, face, false, f[1]); else if (hs.fx && !white) this.fx(hs.fx, X, Y, face, false);
-    if (pose <= 2) x.drawImage(U, face > 0 ? X - 5 : X + 8, Y + 7 - U.height + bob);
+    if (pose <= 2) x.drawImage(U, (face > 0 ? X - 5 : X + 8) - gripOffset, Y + 7 - U.height + bob);
     const body = (white || hs)[legs][i];
     if (land > 0) { const q = Math.min(3, land); x.drawImage(body, X - 5 - q, Y - 10 + q, 20 + q * 2, 24 - q); }
     else if (bob) {
@@ -563,9 +564,9 @@ export class Renderer {
       x.drawImage(body, 0, 0, 20, 21, X - 5, Y - 10 + bob, 20, 21);
     } else x.drawImage(body, X - 5, Y - 10);
     if (pose === 3) {
-      if (wind) x.drawImage(U, face > 0 ? X + 7 : X - 4, Y + 4 - U.height);
+      if (wind) x.drawImage(U, (face > 0 ? X + 7 : X - 4) - gripOffset, Y + 4 - U.height);
       else {
-        x.drawImage(H, face > 0 ? X + 8 : X + 2 - H.width, Y + 2);
+        x.drawImage(H, face > 0 ? X + 8 : X + 2 - H.width, Y + 2 - gripOffset);
         // Wischspur des Hiebs
         const k = 1 - atk / atkLen;
         if (!white && k > 0.2 && k < 0.75) {
@@ -580,7 +581,7 @@ export class Renderer {
       }
     }
     if (pose === 4) {
-      x.drawImage(Dn, X + 2, Y + 9);
+      x.drawImage(Dn, X + 2 - gripOffset, Y + 9);
       if (!white && vy > 2) { x.globalAlpha = 0.5; x.fillStyle = '#ffffff'; for (let k = 0; k < 3; k++) x.fillRect(X + 1 + k * 4, Y - 6 - ((this.t * 3 + k * 5) % 8), 1, 4); x.globalAlpha = 1; }
     }
     if (hs.fxs && !white) for (const f of hs.fxs) this.fx(f[0], X, Y, face, true, f[1]); else if (hs.fx && !white) this.fx(hs.fx, X, Y, face, true);

@@ -159,7 +159,26 @@ export const SHOVEL_ART = [
 
 // Spezialwaffen (gleiche Konvention). Farben kommen aus weapons.js (dark→s, light→S, handle→h).
 export const WEAPON_ART = {
-  wu_kammerton: ['..............kkk.', '.........kkkkkSSSk', '........kSSSSkkkk.', 'kHhHhhhhkSkkk.....', '........kSSSSkkkk.', '.........kkkkkSSSk', '..............kkk.'],
+  // Pixelkontur nach dem Clan-Emblem: https://commons.wikimedia.org/wiki/File:WuTangClanLogo.png
+  wu_kammerton: [
+    '...........ssSSSs...',
+    '.........sSSkSSSSSw.',
+    '........sSSSkSSSSSS.',
+    '.......sSSSSkSSSSSS.',
+    '.......SSSSSsSSSSSs.',
+    '......sSSSSSsSSSSS..',
+    '......sSSSSSk....s..',
+    'kkkkkksSSSSSs.S.....',
+    'shhHhHsSSSSSSSSS....',
+    'kkkkkkSs...SSSs.....',
+    '......s....SsS..ss..',
+    '.........SSSsSSSSSs.',
+    '.....ssSSSSSkSSSSSS.',
+    '.....sSSSSSSkSSSSSSs',
+    '......ssSSSSkSSSSSSw',
+    '........ssSSkSSSSSs.',
+    '..........sssSSSSs..',
+  ],
   gs_sonnbruch: ['..........kxxkk...', '.........kxSSSk...', '.........kSSk.....', 'kHhhhhhhhkSSk.....', '.........kSSSSSSk.', '..........kkkkkkk.', '..................'],
   wk_vesperblatt: ['...........kkk....','.........kxS..kk..','........kS..r...Sk','kHhhhhhhkS..rr...W','........kS......Sk','.........kxS..kk..','...........kkk....'],
   federklinge: ['..........kk......', '.........kSSkk....', 'kkkkkkkkkSwSSSkk..', 'kHhhhhhhkwSwSwSSSk', 'kkkkkkkkkSwSSSkk..', '.........kSSkk....', '..........kk......'],

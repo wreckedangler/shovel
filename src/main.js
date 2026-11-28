@@ -29,7 +29,7 @@ import { generateLevel, BIOMES, STYLE_NAME as STYLE_NAME0 } from './gen.js';
 const STYLE_NAME = { ...STYLE_NAME0, arena: 'Wächter' };
 const bioName = L => L.biome || (BIOMES.find(b => b.id === L.theme) || {}).name || '';
 import { darkness } from './atmo.js';
-import { cleanName } from './names.js';
+import { cleanName, isWuTangAnswer } from './names.js';
 import { CONFIG } from './config.js';
 import { GEN_VERSION } from './gen.js';
 import { dayKey, dayNumber, daySeed, stageDepth, depthStage, msUntilTomorrow, MSG_A, MSG_B, msgText, encodeMark, decodeMark, shareText } from './daily.js';
@@ -354,13 +354,12 @@ function drawKeeper(x,g){
 function keeperQuestion(msg=''){
   mode='keeper';clearInput();touchEl.hidden=true;pauseBtn.hidden=true;
   show(`<div class="panel small"><h2>Der Hüter der Kammer</h2><form id="keeperForm">
-  <label class="field">With whom aint to fuck with?<input maxlength="48" id="keeperAnswer" autocomplete="off"></label>
+  <label class="field">With whom aint to fuck with?<input maxlength="120" id="keeperAnswer" autocomplete="off" spellcheck="false"></label>
   ${msg?'<p class="msg">'+msg+'</p>':''}<button type="submit">Antwort geben</button></form>
   <button data-a="resume">Später wiederkommen</button></div>`);
   $('#keeperForm').onsubmit=e=>{
     e.preventDefault();
-    const answer=$('#keeperAnswer').value.normalize('NFKC').toLowerCase().replace(/[\s\p{Pd}_]+/gu,'');
-    if(answer!=='wutangclan')return keeperQuestion('Der Hüter wartet auf den Namen des Clans.');
+    if(!isWuTangAnswer($('#keeperAnswer').value))return keeperQuestion('Der Hüter wartet auf den Namen des Clans.');
     for(const id of setPieces('wutang'))D.pieces[id]=true;
     D.weapons.wu_kammerton=true;
     save.write();resume();moment('WU-TANG CLAN','Vier Rüstungsteile und Kammerton erhalten','gold',3);

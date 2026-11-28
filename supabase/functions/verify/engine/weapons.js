@@ -115,7 +115,7 @@ W_('frostzahn', 'Frostzahn', 3, 'speer', 'frost', { frost: true, chain: true, dm
 SIG('gs_sonnbruch', 'Sonnbruch', '#743e27', '#ffc079', '#292432', 'Boden-, Luft- und Bodentreffer laden den nächsten Hieb mit einem Sonnenbogen.', 'Schließe die Gegenprobe im Westschacht ab.', 'Westschacht rückwärts meistern und ein Geschoss mit Totalität abfangen.');
 SIG('wk_vesperblatt', 'Vesperblatt', '#285977', '#84f2e4', '#512441', 'Setzt am Trefferort ein Fenster. Ein Hieb von der Gegenseite schickt einen Glockenschlag hindurch.', 'Löse die Glockenfolge der Turmgalerie.', 'Nach drei Archivfragmenten die drei Glocken von der markierten Seite anschlagen.');
 WEAPONS.push({ id: 'wu_kammerton', name: 'Kammerton', rar: 'episch', dark: '#493a12', light: '#ffe068', handle: '#252321',
-  perk: 'Die goldene Stimmgabel schlägt schnell und reicht vier Pixel weiter.',
+  perk: 'Das goldene Schaufelblatt in Form des Wu-Tang-W schlägt schnell und reicht vier Pixel weiter.',
   hint: 'Unter dem Moosweg wartet jemand auf einen Namen.', cond: 'Das Rätsel des Hüters der Kammer lösen.' });
 WEAPONS.push(...CW);
 export const CHEST_WEAPONS = CW;
