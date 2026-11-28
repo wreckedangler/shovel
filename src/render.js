@@ -1,4 +1,5 @@
 // Zeichnet einen Game-Zustand in eine kleine Pixel-Leinwand (z. B. 320×180).
+import { drawHazard } from './hazards.js';
 import { COSMETICS } from './loot.js';
 const COSMETIC_COL = Object.fromEntries(COSMETICS.filter(c => c.col).map(c => [c.id, c.col]));
 const COSMETIC_FILTER = Object.fromEntries(COSMETICS.filter(c => c.filter).map(c => [c.id, c.filter]));
@@ -315,6 +316,7 @@ export class Renderer {
         x.fillStyle = '#ffffff'; x.fillRect(sx + 3, sy + 2, 1, 5);
         return;
       }
+      case 'crusher': case 'flame': case 'pendel': drawHazard(x, e, f); return;
       case 'saw': {
         const scx = e.x + 7, scy = e.y + 7;
         // Schiene

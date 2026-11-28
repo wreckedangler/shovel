@@ -706,6 +706,44 @@ qualExtend('Q-1', { theme: 'hoehle', style: 'hoehle', width: 190, dense: { groun
 qualExtend('Q-2', { theme: 'dornen', style: 'abgrund', width: 200, chased: true, dense: { ground: ['b', 'f', 'q', 'k'], air: ['w', 'v'], every: 9, saw: 20, quietR: 4 } });
 qualClimb('Q-3', { theme: 'bau', height: 80 });
 qualArena('Q-1', 7); qualArena('Q-2', 8); qualArenaTop('Q-3', 9);
+/* ---------- Kartenstand 6: neue Hindernisse ---------- */
+// Stampfer (t) unter Decken, Pendelklingen (l) über Wegen und Gruben, Flammenschlote (p) auf ebenen Strecken.
+// Jede Falle hat links und rechts sicheren Boden zum Abwarten; nie näher als 5 Kacheln an Start, Laterne, Ziel,
+// Schild, Truhe, Altar oder einer anderen Falle. Alles läuft nach festem Takt: Lesen und Timing statt Glück.
+export function hazardRows(src, { every, kinds = 'tlp', margin = 10 }) {
+  const rows = src.map(r => r.split('')), H = rows.length, W = rows[0].length;
+  const at = (x, y) => (x < 0 || x >= W || y >= H ? '#' : y < 0 ? '.' : rows[y][x]);
+  const ground = c => '#SDR'.includes(c), air = c => c === '.' || c === 'G';
+  const quiet = (x, y, r = 5) => { for (let yy = y - 4; yy <= y + 5; yy++) for (let xx = x - r; xx <= x + r; xx++) if ('PCEiTQYALtplZUzXmn'.includes(at(xx, yy))) return false; return true; };
+  const roof = (x, y) => y === 0 || '#S'.includes(at(x, y - 1));
+  const flat = (x, fy, a, b) => { for (let d = a; d <= b; d++) if (!air(at(x + d, fy - 1)) || !ground(at(x + d, fy))) return false; return true; };
+  const floorBelow = (x, y) => { for (let yy = y; yy < H; yy++) { const c = at(x, yy); if (!air(c)) return ground(c) ? yy : -1; } return H; };
+  const last = { t: -99, l: -99, p: -99 }; let lastAny = -99, n = 0;
+  for (let x = margin; x < W - margin; x++) for (let y = 0; y < H - 1; y++) {
+    if (x - lastAny < Math.ceil(every / 3) || !air(at(x, y))) continue;
+    const fy = floorBelow(x, y), d = fy - y;
+    if (kinds.includes('t') && x - last.t >= every && roof(x, y) && roof(x + 1, y) && fy < H && d >= 4 && d <= 8 && floorBelow(x + 1, y) === fy && flat(x, fy, -2, 3) && quiet(x, y)) {
+      rows[y][x] = 't'; last.t = lastAny = x; n++; break;
+    }
+    if (kinds.includes('l') && x - last.l >= every && roof(x, y) && (d === 5 || fy === H) && [-3, -2, -1, 0, 1, 2, 3].every(dx => [1, 2, 3, 4].every(dy => air(at(x + dx, y + dy)))) && quiet(x, y + 3)) {
+      rows[y][x] = 'l'; last.l = lastAny = x; n++; break;
+    }
+    if (kinds.includes('p') && x - last.p >= every && d === 1 && air(at(x, y - 1)) && air(at(x, y - 2)) && air(at(x, y - 3)) && flat(x, fy, -3, 3) && quiet(x, y)) {
+      rows[y][x] = 'p'; last.p = lastAny = x; n++; break;
+    }
+  }
+  return { map: rows.map(r => r.join('')), n };
+}
+function hazards(id, rev, opt) {
+  const L = /** @type {any} */ (LEVELS.find(l => l.id === id)), { map, n } = hazardRows(L.map, opt);
+  if (reachable(L.map).ok && !reachable(map).ok) throw new Error('Hindernisse machen ' + id + ' unschaffbar');
+  if (n) setRev(L, rev, L.par + Math.round(n * 1.5), map);
+}
+for (const id of ['2-1', '2-2', '2-3']) hazards(id, 6, { every: 26 });
+for (const id of ['3-1', '3-2', '3-3']) hazards(id, 6, { every: 20 });
+for (let k = 1; k <= 10; k++) hazards('4-' + k, 6, { every: 16, margin: 8 });
+for (const id of ['1-G', '2-G', '3-G', 'X-0']) hazards(id, 6, { every: id === '1-G' ? 24 : 16, kinds: id === '1-G' ? 'lp' : 'tlp' });
+for (const id of ['Q-1', 'Q-2', 'Q-3']) hazards(id, 6, { every: 12 });
 // Online-Bestenlisten und Geister gelten je Kartenstand
 export const ghostKey = id => { const L = /** @type {any} */ (LEVELS.find(l => l.id === id)); return L && L.rev > 1 ? `${id}~${L.rev}` : id; };
 

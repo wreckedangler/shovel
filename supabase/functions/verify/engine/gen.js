@@ -3,7 +3,8 @@
 // Alle Bausteine halten die Sprungregeln ein: Lücke ≤ 3 Kacheln, Stufe ≤ 2 Kacheln, Pilz = 4 Kacheln.
 
 // Erhöhen, sobald sich erzeugte Levels ändern: Blutflecken älterer Versionen werden dann ausgeblendet.
-export const GEN_VERSION = 4;  // 4: neue Abschnitte Säge-Tunnel und Bröckel-Grube  // 3: schneller ansteigend, mehr Gegner und Fallen, früher Verfolger und Elitegegner
+export const GEN_VERSION = 5;  // 5: Flammenstrassen, Stampferhallen, Klingengruben, Hinterhalte, Spiessrutenläufe
+// 4 (alt):  // 4: neue Abschnitte Säge-Tunnel und Bröckel-Grube  // 3: schneller ansteigend, mehr Gegner und Fallen, früher Verfolger und Elitegegner
 
 export function rng(seed) {
   let s = (seed >>> 0) || 1;
@@ -142,6 +143,36 @@ function horizontal(r, bio, style, depth, chased = false, opt = {}) {
       if (Object.keys(bio.air).length && r() < 0.7) g.set(x + Math.floor(w / 2), gy - 4, pickW(r, bio.air));
       x += w; const lw = ri(r, 3, 5); putGround(x, x + lw); x += lw;
     },
+    // Generator 5: neue Hindernisse und Schauplätze
+    // Flammenstrasse: Düsen im Boden mit versetztem Takt – lesen, warten, durch
+    flames() { const w = ri(r, 11, 14); putGround(x, x + w); const n = depth >= 14 ? 3 : 2; for (let k = 0; k < n; k++) g.set(x + 3 + k * 3 + (k ? ri(r, 0, 1) : 0), gy - 1, 'p'); gems(x + 4, x + 8, gy - 4); x += w; },
+    // Stampferhalle: niedrige Decke, zwei bis drei Stampfer im Gleichtakt-Versatz
+    crushers() {
+      const w = ri(r, 13, 16); putGround(x, x + w);
+      for (let k = x; k < x + w; k++) for (let yy = Math.max(0, gy - 9); yy <= gy - 6; yy++) g.set(k, yy, '#');
+      const n = depth >= 16 ? 3 : 2; for (let k = 0; k < n; k++) g.set(x + 3 + k * 4, gy - 5, 't');
+      if (r() < 0.5) g.set(x + w - 2, gy - 1, groundFoe()); x += w;
+    },
+    // Klingengrube: Grube mit Trittstein, darüber schwingt eine Pendelklinge an einem Balken
+    pendpit() {
+      const w = 7; putGround(x, x + 1); g.set(x + 3, gy, '#');
+      for (let k = x + 1; k <= x + 5; k++) g.set(k, gy - 6, '#'); g.set(x + 3, gy - 5, 'l');
+      arc(x + 1, 5, gy - 3, 1); x += w; const lw = ri(r, 3, 5); putGround(x, x + lw); x += lw;
+    },
+    // Hinterhalt: geschlossener Raum, mehrere Gegner auf einmal (ab Tiefe 10)
+    ambush() {
+      const w = ri(r, 14, 17); putGround(x, x + w);
+      for (let k = x + 1; k < x + w - 1; k++) for (let yy = Math.max(0, gy - 10); yy <= gy - 7; yy++) g.set(k, yy, '#');
+      const n = 3 + (depth >= 25 ? 1 : 0); for (let k = 0; k < n; k++) g.set(x + 3 + Math.floor(k * (w - 5) / n), gy - 1, groundFoe());
+      if (Object.keys(bio.air).length) g.set(x + Math.floor(w / 2), gy - 4, airFoe());
+      if (r() < 0.5) g.set(x + w - 3, gy - 1, 'T'); x += w;
+    },
+    // Spiessrutenlauf (ab Tiefe 15): Flamme, Säge und Stampfer hintereinander
+    gauntlet() {
+      const w = 18; putGround(x, x + w);
+      for (let k = x + 10; k < x + 15; k++) for (let yy = Math.max(0, gy - 9); yy <= gy - 6; yy++) g.set(k, yy, '#');
+      g.set(x + 3, gy - 1, 'p'); g.set(x + 7, gy - 1, 'Z'); g.set(x + 12, gy - 5, 't'); gems(x + 15, x + 17, gy - 2); x += w;
+    },
     arc() { const w = 6; putGround(x, x + w); g.set(x + 2, gy - 2, 'H'); if (!coin(x + 2, gy - 4)) g.set(x + 2, gy - 4, 'G'); x += w; },
   };
   const pool = { ...bio.chunks };
@@ -155,6 +186,14 @@ function horizontal(r, bio, style, depth, chased = false, opt = {}) {
     if (depth >= 18) pool.troll = 0.6;
   }
   if (depth >= 4) { pool.tunnel = (pool.tunnel || 0) + 1 + d; pool.pitrun = (pool.pitrun || 0) + 1 + d; }
+  if (opt.v5) {
+    pool.flames = depth >= 3 ? 0.8 + d * 2 : 0;
+    pool.crushers = depth >= 6 ? 0.6 + d * 2 : 0;
+    pool.pendpit = depth >= 8 ? 0.6 + d * 1.8 : 0;
+    pool.ambush = depth >= 10 ? 0.4 + d * 1.2 : 0;
+    pool.gauntlet = depth >= 15 ? 0.5 + d * 1.5 : 0;
+    if (chased) pool.ambush = 0;
+  }
   if (opt.qual) {
     // Qualpfad: Fallen und Gegner überall, kaum Verschnaufpausen, keine Verstecke
     Object.assign(pool, { flat: 0.8, pocket: 0, arc: 0, dirt: (pool.dirt || 0) * 0.3, spikes: 3, gap: 3, bridge: 2.5, crumble: 2.2, saws: 3, arrows: 3, flips: 2.5, troll: 1.2, icicles: cave ? 3 : 1 });
@@ -339,7 +378,7 @@ function generateOnce(seed, depth, tryN) {
   let chase = null;
   if (style === 'schacht' && depth >= 6 && r() < 0.35) chase = { kind: ['bau', 'moder', 'uhrturm'].includes(bio.id) ? 'lava' : 'flut', speed: Math.min(0.55, 0.3 + depth * 0.005), delay: 150 };
   else if (style !== 'schacht' && depth >= 10 && r() < 0.25) chase = { kind: style === 'hoehle' ? 'decke' : 'wurm', speed: Math.min(1.55, 1.05 + depth * 0.008), delay: 120 };
-  const map = style === 'schacht' ? shaft(r, bio, depth) : horizontal(r, bio, style, depth, !!chase);
+  const map = style === 'schacht' ? shaft(r, bio, depth) : horizontal(r, bio, style, depth, !!chase, { v5: true });
   const noun = NOUN[style][Math.floor(r() * NOUN[style].length)];
   let adj = ADJ[Math.floor(r() * ADJ.length)]; if (noun in masc) adj = adj.replace(/e$/, 'er');
   const width = map[0].length, par = Math.round(style === 'schacht' ? 30 + map.length * 0.9 : 20 + width * 0.42);

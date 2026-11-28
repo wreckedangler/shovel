@@ -10,6 +10,7 @@ import { SHOVEL } from './gear.js';
 import { armorStats, loadout, pvpNormalize } from './armor.js';
 import { aiLevelOf } from './brain.js';
 import { BOSS_HP2, bossHpMul } from './bosses2.js';
+import { HAZARDS } from './hazards.js';
 import { DUEL_HP2, DUEL_HP3 } from './duel-combat.js';
 import { weaponMods } from './weapons.js';
 
@@ -21,13 +22,15 @@ export { T, fsin, fcos } from './core.js';
 // Fassung 4: Zusatzschaden je Gebiet [Gegner, Bosskampf]. Welt 1 bleibt mit Grundausrüstung schaffbar.
 export function dmgRamp(id) {
   const [w, n] = String(id).split('-');
+  const deep = /^∞(\d+)-/.exec(String(id));
+  if (deep) { const d = +deep[1]; return [Math.min(3, Math.floor(d / 12)), Math.min(4, 1 + Math.floor(d / 10))]; }
   if (id === '1-G') return [0, 1];
   if (w === 'X' || n === 'G') return [1, 3];
   if (w === '1') return [0, 0];
   if (w === '2') return [0, 1];
   if (w === '3') return [1, 2];
-  if (w === '4') return +n <= 5 ? [1, 2] : [1, 3];
-  if (w === 'Q') return [0, 3];
+  if (w === '4') return +n <= 5 ? [1, 2] : [2, 3];
+  if (w === 'Q') return [1, 3];
   if (w === 'D') return [0, [1, 1, 2, 2, 3, 2, 2][+n - 1] ?? 2];
   return null;
 }
@@ -147,6 +150,7 @@ export class Game {
         case 'z': this.add({ type: 'cog', x: px - 2, y: py - 2, w: 20, h: 20 }); break;
         case 'k': this.add(knight(px + 2, py + 2)); break;
         case 'u': this.add(kuckuck(px + 1, py + 3)); break;
+        case 't': case 'p': case 'l': this.add(HAZARDS[c](px, py)); break;
       }
     }
     if (level.duel != null) this.boss = this.add(duelBoss(level.duel));
