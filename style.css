@@ -693,3 +693,25 @@ body.bigui .note,body.bigui small,body.bigui .icard small{font-size:calc(13px * 
   .bag-slots button{flex-direction:column;gap:0;padding:2px}.bag-slots b{display:none}
   .bag-main{border:0;padding:0}.bag-heading{scroll-margin-top:8px}
 }
+
+/* Inventar im Stil der übrigen Spielbildschirme (Schmiede-Zeilen, Titelbildschirm):
+   gerahmte Kacheln mit Textur, Beschriftungen in Versalien mit Sperrung, Namen in Seltenheitsfarbe, Glühen für Seltenes */
+.bag .bag-card{position:relative;background:var(--tex-inset) 0 0/96px;box-shadow:inset 0 0 14px color-mix(in srgb,var(--rar) 14%,transparent)}
+.bag .bag-card.r2{box-shadow:inset 0 0 18px color-mix(in srgb,var(--rar) 24%,transparent)}
+.bag .bag-card.r3{box-shadow:inset 0 0 22px color-mix(in srgb,var(--rar) 34%,transparent),0 0 10px color-mix(in srgb,var(--rar) 22%,transparent);animation:legGlow 2.4s ease-in-out infinite}
+.bag .bag-card.on{border-image-source:var(--fr-line-hi)}
+.bag-card small{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.bag-card b{font-weight:400;font-size:15px;color:var(--rar);text-shadow:0 0 8px rgba(0,0,0,.8)}
+.bag-card.base b{color:var(--ink)}
+.bag-card em{font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+.bag-on{font-style:normal;margin-left:6px;padding:1px 4px;color:#15120f;background:var(--gold);letter-spacing:.1em;font-size:9px;vertical-align:1px}
+.bag-emblem{border:3px solid transparent;border-image:var(--fr-line-dim) 4 / 3px}
+.bag input::placeholder{text-transform:uppercase;letter-spacing:.14em;font-size:12px}
+.bag select{appearance:none;-webkit-appearance:none;padding-right:26px;background:#0b0907 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23d8b45a'/%3E%3C/svg%3E") no-repeat right 9px center;text-transform:uppercase;letter-spacing:.12em;font-size:12px}
+.bag summary,.bag-filters summary{text-transform:uppercase;letter-spacing:.14em;font-size:12px}
+.bag-hero p{text-transform:uppercase;letter-spacing:.12em;font-size:11px}
+.bag dt{text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+.bag-heading span{text-transform:uppercase;letter-spacing:.12em;font-size:11px}
+.bag-slots button{font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+.bag-item-title small,.bag-item-title p{text-transform:uppercase;letter-spacing:.12em;font-size:11px}
+.bag-forge b{text-transform:uppercase;letter-spacing:.1em;font-weight:400;color:var(--gold)}

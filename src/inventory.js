@@ -355,8 +355,8 @@ export function createInventory({
           .map(
             (
               i
-            ) => `<button class="bag-card icard${i.worn ? ' on' : ''}" data-item="${i.id}" style="--rar:${color(i)}"><span class="bag-emblem">${art(i)}</span>
-    <span><small>${labels[i.slot]}${i.worn ? ' · angelegt' : ''}</small><b>${esc(name(i))}</b><em>${esc(i.base ? 'Grundausrüstung' : i.owned && i.lvl != null ? rank(i) + ' · ' + tag(i) : tag(i))}</em></span></button>`
+            ) => `<button class="bag-card icard${i.worn ? ' on' : ''}${i.rar != null && i.owned ? ' r' + i.rar : ''}${i.base ? ' base' : ''}" data-item="${i.id}" style="--rar:${color(i)}"><span class="bag-emblem">${art(i)}</span>
+    <span><small>${labels[i.slot]}${i.worn ? '<i class="bag-on">angelegt</i>' : ''}</small><b>${esc(name(i))}</b><em>${esc(i.base ? 'Grundausrüstung' : i.owned && i.lvl != null ? rank(i) + ' · ' + tag(i) : tag(i))}</em></span></button>`
           )
           .join('')
       : '<div class="bag-empty"><b>Keine passenden Gegenstände</b><button data-reset>Alle Funde anzeigen</button></div>';
