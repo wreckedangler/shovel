@@ -618,6 +618,35 @@ for (const id of ['2-1', '2-2', '2-3']) densify(id, 3, W2);
 for (const id of ['3-1', '3-2', '3-3']) densify(id, 3, W3);
 // Dornenkamm: der erste Sprung aufs Stachelfeld war mit Grundausrüstung (Holz) knapp zu weit → Plattformen doppelt so breit
 remix('1-3', 4, 76, [[25, 15, '='], [29, 15, '='], [33, 15, '=']]);
+/* ---------- Finale: jedes Level ab 1-2 endet mit einer Fluchtstrecke ---------- */
+// Nach dem bisherigen Ziel (jetzt eine Laterne) folgt ein neuer Abschnitt in der Härte der Welt. Wer die Startlinie
+// überquert, weckt den Verfolger: einstürzende Decke in Höhlen, sonst der Wurm. Stehenbleiben ist keine Option mehr.
+const solidRow = (rows, x) => { for (let y = 0; y < rows.length; y++) if ('#^cBDS='.includes(rows[y][x])) return y; return rows.length - 1; };
+function finale(id, rev, { theme, style, depth, width, kind = 'wurm', speed }) {
+  const L = /** @type {any} */ (LEVELS.find(l => l.id === id)), old = L.map.map(r => r.replace('E', 'C')), H = old.length, W0 = old[0].length;
+  const groundOld = solidRow(old, W0 - 1);
+  for (let seed = 1; seed <= 60; seed++) {
+    const raw = finaleSection(seed, theme, width, style, depth);
+    if (!reachable(raw).ok) continue;   // der neue Abschnitt für sich (manche alten Teile versteht die statische Prüfung nicht)
+    const sec = raw.map(r => r.replace('P', '.'));
+    const off = groundOld - solidRow(sec, 0);
+    const blank = '.'.repeat(sec[0].length);
+    const rows = Array.from({ length: H }, (_, y) => { const sy = y - off; return sy < 0 ? (sec[0].includes('#') && sec[0][0] === '#' ? sec[0].replace(/[^#]/g, '.') : blank) : sy < sec.length ? sec[sy] : sec[sec.length - 1].replace(/[^#]/g, '#'); });
+    const map = old.map((r, y) => r + rows[y]);
+    if (reachable(L.map).ok && !reachable(map).ok) continue;
+    setRev(L, rev, L.par + Math.round(width * 0.45), map);
+    L.finale = { rev, fromX: W0 + 3, chase: { kind, speed, delay: 30 } };
+    return;
+  }
+  throw new Error('Finale ' + id + ': kein schaffbarer Abschnitt');
+}
+finale('1-2', 5, { theme: 'hoehle', style: 'hoehle', depth: 7, width: 70, kind: 'decke', speed: 1.05 });
+finale('1-3', 5, { theme: 'dornen', style: 'lauf', depth: 9, width: 70, speed: 1.1 });
+finale('2-1', 5, { theme: 'uhrturm', style: 'abgrund', depth: 15, width: 80, speed: 1.2 });
+finale('2-3', 5, { theme: 'glocke', style: 'lauf', depth: 17, width: 80, speed: 1.2 });
+finale('3-1', 5, { theme: 'pilz', style: 'abgrund', depth: 23, width: 90, speed: 1.3 });
+finale('3-2', 5, { theme: 'grotte', style: 'hoehle', depth: 25, width: 90, kind: 'decke', speed: 1.3 });
+finale('3-3', 5, { theme: 'pilz', style: 'lauf', depth: 27, width: 90, speed: 1.35 });
 densify('1-G', 2, W1); densify('2-G', 2, W2); densify('3-G', 2, W3); densify('X-0', 2, { ...W3, ground: ['k', 's', 'o'] });
 
 /* ---------- Qualpfade, Kartenstand 2: eine echte Qual ---------- */
@@ -680,7 +709,7 @@ qualArena('Q-1', 7); qualArena('Q-2', 8); qualArenaTop('Q-3', 9);
 // Online-Bestenlisten und Geister gelten je Kartenstand
 export const ghostKey = id => { const L = /** @type {any} */ (LEVELS.find(l => l.id === id)); return L && L.rev > 1 ? `${id}~${L.rev}` : id; };
 
-import { generateLevel, qualSection, qualShaft, reachable } from './gen.js';
+import { generateLevel, qualSection, qualShaft, reachable, finaleSection } from './gen.js';
 const genCache = new Map();
 // Generierte Levels haben die Kennung ∞<Tiefe>-<Seed>
 export const levelById = id => {

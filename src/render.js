@@ -14,6 +14,7 @@ import { ghostAt, fmtTime } from './ghost.js';
 import { drawLegend } from './legend-art.js';
 import { drawSetFx } from './sets.js';
 import { drawHunter } from './hunt-art.js';
+import { drawLimbs, poseFor } from './boss-anim.js';
 const POSED = new Set(['mole', 'golem', 'morchel', 'duelist', 'hunter', 'roamer', 'beetle', 'knight', 'toad', 'blorb', 'snail']);
 import * as S from './sprites.js';
 
@@ -257,6 +258,8 @@ export class Renderer {
     st.air = air;
     if (fly) { const w = Math.sin(this.t * 0.45 + e.x * 0.01); sx = 1 + w * 0.07; sy = 1 - w * 0.04; shear = -vx * 0.05; }
     else if (air) { if (vy < 0) { sy = 1.12; sx = 0.92; } else { sy = 1.05; sx = 0.97; } shear = -vx * 0.04; }
+    st.walk = !fly && !air && Math.abs(vx) > 0.12;
+    if (fly || air) { /* kein Schritt */ }
     else if (Math.abs(vx) > 0.12) { st.ph += Math.min(0.6, Math.abs(vx) * 0.32); bob = -Math.abs(Math.sin(st.ph)) * 2.2; sy = 1 - Math.abs(Math.cos(st.ph * 2)) * 0.04; shear = -Math.sign(vx) * Math.min(0.12, Math.abs(vx) * 0.05); }
     else { const br = Math.sin(this.t * 0.07 + e.x * 0.03); sy = 1 + br * 0.025; sx = 1 - br * 0.015; }
     if (st.land > 0) { const k = st.land / 7; sy *= 1 - 0.18 * k; sx *= 1 + 0.16 * k; st.land--; }
@@ -268,8 +271,14 @@ export class Renderer {
     if (smear) { const a = x.globalAlpha; x.globalAlpha = a * 0.28; x.save(); x.translate(-smear * 3, 0); draw(); x.restore(); x.globalAlpha = a; }
     draw();
   }
+  // Gezeichnete Weltbosse mit Gliederbewegung; das Sprite ist schon zur Blickrichtung gespiegelt
+  limbs(img, dx, dy, dw, dh, e) {
+    const pose = poseFor(e, this.pose && this.pose.get(e), dw / 16), x = this.x, f = e.face > 0 ? 1 : -1;
+    // Sprite ist schon gespiegelt: nur Versatz-Richtungen umdrehen
+    drawLimbs(x, img, dx, dy, dw, dh, { step: pose.step * f, bob: pose.bob, lunge: pose.lunge * f });
+  }
   ent0(g, e, th) {
-    if (e.type === 'hunter' || e.type === 'roamer' || e.type === 'duelist') return drawHunter(this.x, e, this.t);
+    if (e.type === 'hunter' || e.type === 'roamer' || e.type === 'duelist') return drawHunter(this.x, e, this.t, this.pose && this.pose.get(e), g.frame);
     const x = this.x, f = this.t;
     switch (e.type) {
       case 'gem': {
@@ -332,7 +341,7 @@ export class Renderer {
         if (e.hidden) return;
         const sp = S.moleSprite(e.flash > 0 || (e.state === 'dying' && (f >> 2) & 1));
         const jig = e.state === 'wind' ? ((f >> 1) & 1) * 2 - 1 : 0;
-        x.drawImage(sp[e.face > 0 ? 1 : 0], Math.round(e.x) - 2 + jig, Math.round(e.y) - 2);
+        this.limbs(sp[e.face > 0 ? 1 : 0], Math.round(e.x) - 2 + jig, Math.round(e.y) - 2, 34, 28, e);
         if (e.state === 'stun') for (let k = 0; k < 3; k++) { const a = f / 8 + k * 2.1; x.fillStyle = '#ffe066'; x.fillRect(Math.round(e.x + 15 + Math.cos(a) * 10), Math.round(e.y - 4 + Math.sin(a) * 3), 2, 2); }
         return;
       }
@@ -355,7 +364,7 @@ export class Renderer {
       case 'spitter': x.drawImage(S.spitterSprite(e.puff > 0 || e.windup > 0)[(e.face > 0 ? 1 : 0) + (e.flash ? 2 : 0)], Math.round(e.x), Math.round(e.y)); return;
       case 'morchel': {
         const sp = S.morchelSprite(e.flash > 0 || (e.state === 'dying' && (f >> 2) & 1)), sq = e.state === 'tired' ? 2 : 0;
-        x.drawImage(sp[e.face > 0 ? 1 : 0], Math.round(e.x) - 1, Math.round(e.y) - 2 + sq, 32, 32 - sq);
+        this.limbs(sp[e.face > 0 ? 1 : 0], Math.round(e.x) - 1, Math.round(e.y) - 2 + sq, 32, 32 - sq, e);
         if (e.state === 'tired') for (let k = 0; k < 3; k++) { const a = f / 8 + k * 2.1; x.fillStyle = '#ffe066'; x.fillRect(Math.round(e.x + 15 + Math.cos(a) * 12), Math.round(e.y - 5 + Math.sin(a) * 3), 2, 2); }
         return;
       }
@@ -390,7 +399,7 @@ export class Renderer {
         if (e.hidden) return;
         const sp = S.golemSprite(e.flash > 0 || (e.state === 'dying' && (f >> 2) & 1));
         const sq = e.state === 'crouch' ? 3 : e.state === 'tired' ? 1 : 0, jig = e.state === 'crouch' ? ((f >> 1) & 1) : 0;
-        x.drawImage(sp[e.face > 0 ? 1 : 0], Math.round(e.x) - 1 + jig, Math.round(e.y) - 2 + sq, 30, 32 - sq);
+        this.limbs(sp[e.face > 0 ? 1 : 0], Math.round(e.x) - 1 + jig, Math.round(e.y) - 2 + sq, 30, 32 - sq, e);
         // Uhrzeiger auf der Brust
         const ccx = Math.round(e.x) + 13.5, ccy = Math.round(e.y) + 15 + sq;
         x.fillStyle = K;

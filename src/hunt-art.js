@@ -65,7 +65,9 @@ function sprite(e) {
   return canvas;
 }
 
-export function drawHunter(ctx, e, frame) {
+import { drawLimbs, drawShield, poseFor } from './boss-anim.js';
+
+export function drawHunter(ctx, e, frame, st, gframe = 0) {
   const x = Math.round(e.x), y = Math.round(e.y);
   const pulse = (frame >> 2) % 2;
   const warned = e.state === 'warn';
@@ -96,14 +98,27 @@ export function drawHunter(ctx, e, frame) {
   const load = warned && e.windup ? Math.min(1, 1 - e.t / e.windup) : 0;
   const crouch = Math.round(load * Math.min(4, e.h / 6));
   const thrust = e.state === 'strike' && e.action === 'dash' && e.t > 7 ? 2 : 0;
-  ctx.drawImage(sprite(e), -Math.floor(crouch / 2), crouch + thrust, e.w + crouch + thrust, e.h - bob - crouch - thrust);
-  if (e.isChief && e.rank >= 6 && (warned || e.state === 'strike')) {
-    ctx.fillStyle = e.colors[2];
-    ctx.fillRect(0, 2, 2, e.h - 4); ctx.fillRect(e.w - 2, 2, 2, e.h - 4);
-  }
+  // Gliederbewegung: Beine setzen beim Laufen abwechselnd vor, der Oberkörper holt aus und schnellt vor.
+  // Flieger und kleine Gestalten bleiben aus einem Stück (Flügelschlag kommt aus render.js).
+  const img = sprite(e), fly = e.design.move === 'fly', dw = e.w + crouch + thrust, dh = e.h - bob - crouch - thrust;
+  if (fly || e.h < 14) ctx.drawImage(img, -Math.floor(crouch / 2), crouch + thrust, dw, dh);
+  else drawLimbs(ctx, img, -Math.floor(crouch / 2), crouch + thrust, dw, dh, poseFor(e, st, e.w / 16));
   if (warned && e.action !== 'rest') {
     ctx.fillStyle = pulse ? '#ffffff' : e.colors[2];
     ctx.fillRect(e.w - 4, -7, 2, 3); ctx.fillRect(e.w - 4, -3, 2, 1);
   }
   ctx.restore();
+  // Schutzschild: voll, solange die Panzerung zu ist; schwach, wenn Treffer nur gedämpft durchgehen
+  const sh = shieldOf(e);
+  if (sh) drawShield(ctx, x + e.w / 2, y + e.h / 2, e.w / 2 + 5, e.h / 2 + 5, e.colors[2], sh, frame, gframe - (e.shieldF ?? -99));
+}
+function shieldOf(e) {
+  if (e.state === 'idle' || e.state === 'dying' || e.state === 'roar' || e.dead) return 0;
+  if (e.type === 'hunter' && e.isChief) {
+    if (e.rank >= 6 && e.state !== 'stalk') return 1;
+    if (e.rank >= 4 && e.state === 'warn') return 0.55;
+    return 0;
+  }
+  if (e.type === 'duelist' && !e.legend && e.armored) return e.state === 'rest' ? 0 : 0.5;
+  return 0;
 }

@@ -174,9 +174,10 @@ function hunter(design, hunt, rank, slot, isChief, revision) {
       // Die letzten Wächter öffnen ihre Panzerung erst nach einer Attacke.
       const guarded = e.isChief && e.rank >= 6 && e.state !== 'stalk';
       if (guarded) {
-        g.ev('clink'); e.flash = 3; e.iframe = 7; return;
+        g.ev('clink'); e.flash = 3; e.iframe = 7; e.shieldF = g.frame; return;
       }
       const braced = e.isChief && e.rank >= 4 && e.state === 'warn';
+      if (braced) e.shieldF = g.frame;
       hurtFoe(g, e, braced ? Math.ceil(damage / 3) : damage, dir, source);
     },
   });

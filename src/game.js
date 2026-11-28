@@ -9,7 +9,7 @@ import { SHOVEL } from './gear.js';
 import { armorStats, loadout, pvpNormalize } from './armor.js';
 import { aiLevelOf } from './brain.js';
 import { BOSS_HP2, bossHpMul } from './bosses2.js';
-import { DUEL_HP2 } from './duel-combat.js';
+import { DUEL_HP2, DUEL_HP3 } from './duel-combat.js';
 import { weaponMods } from './weapons.js';
 
 import { T, SOLID, GRAV, MAXFALL, BOUNCE, overlap, cx, sign, fsin, fcos, fdist, compact, rng } from './core.js';
@@ -180,7 +180,7 @@ export class Game {
     }
     // Neue Boss-Fassung: weniger Leben, klügere KI; Lebenspunkte skalieren mit der KI-Stärke
     if (this.boss && this.enemyRevision >= 2 && !this.boss.legend) {
-      const b = this.boss, base = BOSS_HP2[b.type] ?? (b.type === 'duelist' ? DUEL_HP2[b.design.id] : null) ?? b.maxhp;
+      const b = this.boss, base = BOSS_HP2[b.type] ?? (b.type === 'duelist' ? (this.enemyRevision >= 3 ? DUEL_HP3 : DUEL_HP2)[b.design.id] : null) ?? b.maxhp;
       b.hp = b.maxhp = Math.max(4, Math.round(base * bossHpMul(this)));
     }
     this.bossTier = opt.bossTier || 0;
@@ -189,10 +189,16 @@ export class Game {
     // Qualpfad-Regeln (Kartenstand 3): jeder Treffer kostet ein Herz mehr, und nach 4 Toden ist alles verloren:
     // alle Laternen erlöschen, es geht zurück an den Start
     this.qual = !!(level.qualRules && (level.rev || 1) >= 3);
+    this.duelHard = level.duel != null && this.enemyRevision >= 3;
     if (this.qual) { this.qualLives = 4; this.hudLabel = 'LEBEN 4'; }
     if (level.chase) {
       const ch = level.chase, vert = ch.kind === 'flut' || ch.kind === 'lava';
       this.chase = { ...ch, vert, pos: vert ? this.h * T + 60 : -90, t: 0 };
+    }
+    // Finale (Kartenstand mit Fluchtstrecke): der Verfolger erwacht erst, wenn der Held die Startlinie überquert
+    else if (level.finale && (level.rev || 1) >= level.finale.rev) {
+      const ch = level.finale.chase;
+      this.chase = { ...ch, vert: false, pos: -9999, t: 0, armed: false, fromX: level.finale.fromX * T };
     }
     if (opt.timeLimit) this.timeLimit = opt.timeLimit;
     this.hudLabel = opt.hudLabel || '';
@@ -672,6 +678,7 @@ export class Game {
   hurtPlayer(dmg, dir, spike) {
     const p = this.p;
     if (this.qual && dmg > 0) dmg += 1;   // Qualpfad: jeder Treffer kostet ein Herz mehr
+    if (this.duelHard && dmg > 0) dmg += 2;   // Meisterduell (Fassung 3): jeder Treffer kostet zwei Herzen mehr
     if (p.inv > 0 || p.dead || this.done || this.cheat.gott) { if (spike) { p.vy = -6; p.onGround = false; } return; }
     if (this.wardN > 0 || (this.relic.schild && this.shieldT <= 0) || this.gemCharges > 0) {
       if (this.wardN > 0) this.wardN--; else if (this.relic.schild && this.shieldT <= 0) this.shieldT = [0, 40, 30, 20][this.relic.schild] * 60; else this.gemCharges--;
@@ -749,7 +756,7 @@ export class Game {
     const p = this.p;
     Object.assign(p, { x: this.check.x, y: this.check.y, vx: 0, vy: 0, hp: p.maxhp, inv: 120, hurt: 0, atk: 0, pogo: false });
     if (this.boss && this.boss.state !== 'idle' && !this.boss.dead) this.resetBoss();
-    if (this.chase) this.chase.pos = this.chase.vert ? this.check.y + 150 : this.check.x - 130, this.chase.t = 0;
+    if (this.chase) { this.chase.pos = this.chase.vert ? this.check.y + 150 : this.check.x - 130; this.chase.t = 0; if (this.chase.fromX != null && this.check.x < this.chase.fromX) { this.chase.armed = false; this.chase.pos = -9999; } }
     for (const e of this.ents) if (e.type === 'icicle') { e.state = 'hang'; e.x = e.ox; e.y = e.oy; e.vy = 0; }
     for (const [k, f] of this.flips) { this.setT(f.tx, f.ty, 'K'); this.flips.delete(k); }
     this.ents = this.ents.filter(e => e.type !== 'eproj');
@@ -781,7 +788,8 @@ export class Game {
     // Verfolger: Flut/Lava von unten, Wurm/Einsturz von links
     const ch = this.chase;
     // Qualpfad: im Wächterkampf ruht der Verfolger
-    if (ch && !this.done && !p.dead && !(this.qual && this.boss && this.boss.state !== 'idle')) {
+    if (ch && ch.fromX != null && !ch.armed && p.x > ch.fromX && !p.dead) { ch.armed = true; ch.pos = p.x - 150; ch.t = 0; this.banner = { text: 'LAUF!', col: '#ff6a4a', t: 60 }; this.shake = 6; }
+    if (ch && (ch.fromX == null || ch.armed) && !this.done && !p.dead && !(this.qual && this.boss && this.boss.state !== 'idle')) {
       ch.t++;
       if (ch.t > (ch.delay || 90)) {
         if (ch.vert) { const gap = ch.pos - (p.y + p.h); ch.pos -= ch.speed * (gap > 200 ? 2.2 : 1); if (p.y + p.h > ch.pos + 4) { this.ev('drown'); this.kill('chase'); } }

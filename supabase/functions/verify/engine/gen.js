@@ -3,7 +3,7 @@
 // Alle Bausteine halten die Sprungregeln ein: Lücke ≤ 3 Kacheln, Stufe ≤ 2 Kacheln, Pilz = 4 Kacheln.
 
 // Erhöhen, sobald sich erzeugte Levels ändern: Blutflecken älterer Versionen werden dann ausgeblendet.
-export const GEN_VERSION = 3;  // 3: schneller ansteigend, mehr Gegner und Fallen, früher Verfolger und Elitegegner
+export const GEN_VERSION = 4;  // 4: neue Abschnitte Säge-Tunnel und Bröckel-Grube  // 3: schneller ansteigend, mehr Gegner und Fallen, früher Verfolger und Elitegegner
 
 export function rng(seed) {
   let s = (seed >>> 0) || 1;
@@ -50,7 +50,7 @@ function horizontal(r, bio, style, depth, chased = false, opt = {}) {
   const two = !opt.qual && !chased && (style === 'lauf' || abyss) && r() < 0.4, O = two ? 6 : 0;
   const d = diffOf(depth), H = 14 + O, W = opt.width || ri(r, 90, 110) + Math.round(d * 50);
   const g = new Grid(W + 60, H);
-  let x = 0, gy = 10 + O, last = '', coins = opt.qual ? 3 : 0, sinceCheck = 0; const TOP = (cave ? 7 : 4) + O + (two ? 2 : 0);
+  let x = 0, gy = 10 + O, last = '', coins = opt.qual || opt.noCoins ? 3 : 0, sinceCheck = 0; const TOP = (cave ? 7 : 4) + O + (two ? 2 : 0);
   const checks = [];
   const foeP = opt.qual ? 0.8 : 0.27 + d * 0.4;
   const groundFoe = () => pickW(r, bio.foes), airFoe = () => pickW(r, bio.air);
@@ -128,6 +128,20 @@ function horizontal(r, bio, style, depth, chased = false, opt = {}) {
     arrows() { const w = 10; putGround(x, x + w); g.set(x + w - 1, gy - 1, 'A'); if (r() < 0.5) gems(x + 2, x + 6, gy - 2); x += w; },
     flips() { const w = ri(r, 3, 5); for (let k = 0; k < w; k++) g.set(x + k, gy, 'K'); arc(x, w, gy - 2, 1); x += w; const lw = ri(r, 3, 5); putGround(x, x + lw); x += lw; },
     troll() { const w = 2; g.set(x + 1, gy - 4, 'I'); arc(x - 1, w + 2, gy - 2, 2); x += w; const lw = ri(r, 3, 5); putGround(x, x + lw); x += lw; },
+    // Säge-Tunnel: niedrige Decke, eine Säge fährt am Boden hin und her – Timing statt Hochspringen
+    tunnel() {
+      if (gy < 6 + O) return CH.flat();
+      const w = ri(r, 9, 11); putGround(x, x + w);
+      for (let k = x + 1; k < x + w - 1; k++) for (let yy = Math.max(0, gy - 8); yy <= gy - 4; yy++) g.set(k, yy, '#');
+      g.set(x + Math.floor(w / 2), gy - 1, 'Z'); gems(x + 2, x + 4, gy - 2); x += w;
+    },
+    // Bröckel-Grube: tiefe Lücke, nur zwei zerfallende Trittsteine und ein Flieger darüber – stehen bleiben ist tödlich
+    pitrun() {
+      const w = ri(r, 6, 7); arc(x, w, gy - 3, 2);
+      g.set(x + 1, gy, 'c'); g.set(x + 2, gy, 'c'); g.set(x + w - 3, gy, 'c');
+      if (Object.keys(bio.air).length && r() < 0.7) g.set(x + Math.floor(w / 2), gy - 4, pickW(r, bio.air));
+      x += w; const lw = ri(r, 3, 5); putGround(x, x + lw); x += lw;
+    },
     arc() { const w = 6; putGround(x, x + w); g.set(x + 2, gy - 2, 'H'); if (!coin(x + 2, gy - 4)) g.set(x + 2, gy - 4, 'G'); x += w; },
   };
   const pool = { ...bio.chunks };
@@ -140,6 +154,7 @@ function horizontal(r, bio, style, depth, chased = false, opt = {}) {
     pool.icicles = tw * (caveB || cave ? 1.5 : 0.5); pool.saws = tw * (mech ? 1.6 : 0.7); pool.arrows = tw * (bio.id === 'dornen' ? 1.8 : 0.8); pool.flips = tw * (mech || bio.id === 'wald' ? 1.2 : 0.6);
     if (depth >= 18) pool.troll = 0.6;
   }
+  if (depth >= 4) { pool.tunnel = (pool.tunnel || 0) + 1 + d; pool.pitrun = (pool.pitrun || 0) + 1 + d; }
   if (opt.qual) {
     // Qualpfad: Fallen und Gegner überall, kaum Verschnaufpausen, keine Verstecke
     Object.assign(pool, { flat: 0.8, pocket: 0, arc: 0, dirt: (pool.dirt || 0) * 0.3, spikes: 3, gap: 3, bridge: 2.5, crumble: 2.2, saws: 3, arrows: 3, flips: 2.5, troll: 1.2, icicles: cave ? 3 : 1 });
@@ -426,4 +441,12 @@ export function qualShaft(seed, themeId, height) {
   for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) if (g.get(xx, yy) === 'C')
     for (let dy = -3; dy <= 3; dy++) for (let dx = -4; dx <= 4; dx++) if ('bokfsqvwuk'.includes(g.get(xx + dx, yy + dy))) g.set(xx + dx, yy + dy, '.');
   return g.rows();
+}
+
+/* ---------- Finale: angehängte Fluchtstrecke für handgebaute Levels ---------- */
+// Ein Abschnitt in der Härte der jeweiligen Welt, ohne Warte-Bausteine (Verfolger im Nacken), ohne zusätzliche Münzen
+export function finaleSection(seed, themeId, width, style, depth) {
+  const r = rng(hashSeed('finale' + seed + ':' + themeId + ':' + depth));
+  const bio = BIOMES.find(b => b.id === themeId) || BIOMES[0];
+  return horizontal(r, bio, style, depth, true, { width, noCoins: true });
 }
