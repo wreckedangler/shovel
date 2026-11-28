@@ -24,6 +24,8 @@ export class Game {
     // Stärke der Boss-KI (0–4, Standard 2), steht in jeder Wiederholung
     this.aiLevel = aiLevelOf(opt.ai);
     this.armorRevision = opt.armorRevision ?? 3;
+    // Physik-Fassung: 1 = gnädige Stachelkanten
+    this.physRev = opt.physRev ?? 1;
     this.sh = SHOVEL[gear.shovel];
     // Rüstung aus vier Teilen (altes Format { armor: n } = alle Teile Stufe n, ergibt exakt die alten Werte)
     this.look = loadout(gear);
@@ -307,11 +309,18 @@ export class Game {
     const l = Math.floor(b.x / T), r = Math.floor((b.x + b.w - 0.01) / T);
     if (b.vy > 0) {
       const ty = Math.floor((b.y + b.h) / T);
+      // Gnädige Stacheln (physRev 1): steht der Held mit höchstens 4 Pixeln über Stacheln und sonst auf sicherem Boden, zählen sie nicht
+      let safe = false, spikeW = 0;
+      if (b === this.p && this.physRev >= 1) for (let tx = l; tx <= r; tx++) {
+        const c = this.tile(tx, ty), w = Math.min(b.x + b.w, (tx + 1) * T) - Math.max(b.x, tx * T);
+        if (c === '^') spikeW += w; else if (SOLID.has(c) || c === '=') safe = true;
+      }
+      const forgive = safe && spikeW <= 4;
       for (let tx = l; tx <= r; tx++) {
         const c = this.tile(tx, ty);
         if (SOLID.has(c) || (c === '=' && prevBot <= ty * T + 0.5 && !b.drop)) {
           b.y = ty * T - b.h; b.vy = 0; b.onGround = true;
-          if (c === '^') b.spike = true;
+          if (c === '^' && !forgive) b.spike = true;
           if (!b.ground || c === 'B') b.ground = { c, tx, ty };
         }
       }
