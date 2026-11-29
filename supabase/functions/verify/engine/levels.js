@@ -757,14 +757,18 @@ const HAND_EXTRA = {
   '1-3': { finale: { rev: 7, fromX: 151, chase: { kind: 'wurm', speed: 1.1, delay: 30 } } },
   '2-1': { finale: { rev: 7, fromX: 149, chase: { kind: 'wurm', speed: 1.2, delay: 30 } } },
   '2-3': { finale: { rev: 7, fromX: 133, chase: { kind: 'wurm', speed: 1.2, delay: 30 } } },
+  '3-1': { finale: { rev: 7, fromX: 139, chase: { kind: 'wurm', speed: 1.3, delay: 30 } } },
+  '3-2': { finale: { rev: 7, fromX: 131, chase: { kind: 'decke', speed: 1.3, delay: 30 } } },
+  '3-3': { finale: { rev: 7, fromX: 119, chase: { kind: 'wurm', speed: 1.35, delay: 30 } } },
 };
-for (const [id, map] of Object.entries({ ...HAND_W1, ...HAND_W2 })) compose(id, 7, { '1-1': 52, '1-2': 72, '1-3': 88, '2-1': 100, '2-2': 55, '2-3': 105 }[id], map, HAND_EXTRA[id]);
+for (const [id, map] of Object.entries({ ...HAND_W1, ...HAND_W2, ...HAND_W3 })) compose(id, 7, { '1-1': 52, '1-2': 72, '1-3': 88, '2-1': 100, '2-2': 55, '2-3': 105, '3-1': 105, '3-2': 105, '3-3': 115 }[id], map, HAND_EXTRA[id]);
 // Online-Bestenlisten und Geister gelten je Kartenstand
 export const ghostKey = id => { const L = /** @type {any} */ (LEVELS.find(l => l.id === id)); return L && L.rev > 1 ? `${id}~${L.rev}` : id; };
 
 import { generateLevel, qualSection, qualShaft, reachable, finaleSection } from './gen.js';
 import { W1 as HAND_W1 } from './maps-w1.js';
 import { W2 as HAND_W2 } from './maps-w2.js';
+import { W3 as HAND_W3 } from './maps-w3.js';
 const genCache = new Map();
 // Generierte Levels haben die Kennung ∞<Tiefe>-<Seed>
 import {trialRooms} from './trials.js';
