@@ -3,7 +3,8 @@
 // Alle Bausteine halten die Sprungregeln ein: Lücke ≤ 3 Kacheln, Stufe ≤ 2 Kacheln, Pilz = 4 Kacheln.
 
 // Erhöhen, sobald sich erzeugte Levels ändern: Blutflecken älterer Versionen werden dann ausgeblendet.
-export const GEN_VERSION = 5;  // 5: Flammenstrassen, Stampferhallen, Klingengruben, Hinterhalte, Spiessrutenläufe
+export const GEN_VERSION = 6;  // 6: Dramaturgie – Leitmotiv, vier Akte, Atempausen, Höhepunkt (Jagd/Arena/Sturm)
+// 5: Flammenstrassen, Stampferhallen, Klingengruben, Hinterhalte, Spiessrutenläufe
 // 4 (alt):  // 4: neue Abschnitte Säge-Tunnel und Bröckel-Grube  // 3: schneller ansteigend, mehr Gegner und Fallen, früher Verfolger und Elitegegner
 
 export function rng(seed) {
@@ -43,17 +44,54 @@ class Grid {
 // Schwierigkeit 0..1 aus der Tiefe (ab Tiefe 40 volle Härte)
 const diffOf = depth => Math.min(1, depth / 30);
 
+/* ---------- Leitmotive (Generator 6) ----------
+   Jedes Level bekommt ein Hauptmotiv (Baustein, der es prägt) und ein Nebenmotiv. Das Schild am Start kündigt es an. */
+const MOTIFS = {
+  crumble: { min: 1, bio: ['pilz', 'moder', 'grotte'], sign: 'BRÖCKELBODEN HÄLT NICHT LANGE. WEITERLAUFEN!' },
+  shroom: { min: 1, bio: ['wald', 'dornen', 'pilz'], noCave: true, sign: 'PILZE FEDERN. ▼ HALTEN = SUPERSPRUNG.' },
+  bridge: { min: 1, bio: ['glocke', 'dornen', 'grotte', 'moder'], abyss: true, sign: 'SCHMALE STEGE ÜBER DER TIEFE.' },
+  spikes: { min: 1, bio: ['dornen', 'moder'], sign: 'DORNEN. LIEBER DRÜBER ALS DRAUF.' },
+  dirt: { min: 1, bio: ['bau', 'hoehle', 'wald'], noChase: true, sign: 'WEICHE ERDE. GRABEN LOHNT SICH.' },
+  mover: { min: 2, bio: ['uhrturm', 'glocke'], noChase: true, sign: 'PLATTFORMEN FAHREN. ABWARTEN.' },
+  vent: { min: 2, bio: ['uhrturm', 'bau'], noChase: true, noCave: true, sign: 'DAMPF TRÄGT DICH NACH OBEN.' },
+  flames: { min: 3, sign: 'FLAMMEN IM TAKT. ERST SCHAUEN, DANN LAUFEN.' },
+  saws: { min: 4, bio: ['uhrturm', 'glocke', 'bau'], sign: 'SÄGEN. ÜBERSPRINGEN ODER ABPASSEN.' },
+  icicles: { min: 4, bio: ['hoehle', 'grotte', 'bau'], sign: 'ZAPFEN FALLEN, SOBALD DU DRUNTER BIST.' },
+  arrows: { min: 4, bio: ['dornen', 'wald'], sign: 'PFEILE AUS DER WAND. NICHT TRÖDELN.' },
+  tunnel: { min: 4, sign: 'SÄGE IM GANG. ÜBERSPRINGEN!' },
+  pitrun: { min: 4, abyss: true, sign: 'TIEFE GRUBEN, BRÖCKELNDE STEINE.' },
+  flips: { min: 5, bio: ['uhrturm', 'glocke', 'wald'], sign: 'KIPPBODEN. NICHT STEHEN BLEIBEN.' },
+  crushers: { min: 6, sign: 'STAMPFER. IM RICHTIGEN MOMENT DURCH.' },
+  pendpit: { min: 8, sign: 'KLINGEN SCHWINGEN. TAKT ZÄHLEN.' },
+  ambush: { min: 10, noChase: true, sign: 'HIER LAUERT ETWAS. RÜCKEN FREI HALTEN.' },
+};
+const CLIMAX_SIGN = { wurm: 'DER BODEN BEBT. GLEICH WIRD GERANNT!', decke: 'DIE DECKE KNIRSCHT. GLEICH WIRD GERANNT!' };
+const MOTIF_ADJ = { crumble: 'Bröckelnde', flames: 'Glühende', spikes: 'Gezackte', icicles: 'Kalte', saws: 'Rostige', crushers: 'Brüllende', pendpit: 'Schwingende', ambush: 'Stille', bridge: 'Schwankende', shroom: 'Wilde' };
+const FLATS = new Set(['flames', 'saws', 'arrows', 'crushers', 'tunnel', 'ambush', 'icicles', 'dirt', 'cog', 'flat', 'gauntlet']);
+const HARD = new Set(['spikes', 'pitrun', 'flames', 'crushers', 'pendpit', 'ambush', 'gauntlet', 'tunnel', 'saws', 'arrows', 'flips', 'troll', 'icicles', 'crumble', 'bridge']);
+function pickMotifs(r, bio, depth, style, chased) {
+  const w = {};
+  for (const [k, m] of Object.entries(MOTIFS)) {
+    if (depth < m.min || (chased && m.noChase) || (style === 'hoehle' && m.noCave)) continue;
+    // Frühe Motive treten in der Tiefe zurück, neue Fallen rücken nach vorne
+    const age = m.min >= 3 ? 1 + Math.min(2.5, (depth - m.min) / 6) : Math.max(0.35, 1 - depth / 35);
+    w[k] = (m.bio && m.bio.includes(bio.id) ? 2.5 : 1) * (style === 'abgrund' && m.abyss ? 1.6 : 1) * (bio.chunks[k] ? 1.3 : 1) * age;
+  }
+  const main = pickW(r, w); delete w[main];
+  return [main, Object.keys(w).length ? pickW(r, w) : 'gap'];
+}
+
 /* ---------- Waagrechte Bauarten ---------- */
 function horizontal(r, bio, style, depth, chased = false, opt = {}) {
   const cave = style === 'hoehle', abyss = style === 'abgrund';
   // Zweistöckig (nur Pfad/Abgrund, nie bei Verfolgung): unterer Weg wie gewohnt, 6 Kacheln tiefer,
   // darüber ein schwieriger oberer Weg mit mehr Beute
   const two = !opt.qual && !chased && (style === 'lauf' || abyss) && r() < 0.4, O = two ? 6 : 0;
-  const d = diffOf(depth), H = 14 + O, W = opt.width || ri(r, 90, 110) + Math.round(d * 50);
+  let d = diffOf(depth); const H = 14 + O, W = opt.width || ri(r, 90, 110) + Math.round(d * 50);
   const g = new Grid(W + 60, H);
   let x = 0, gy = 10 + O, last = '', coins = opt.qual || opt.noCoins ? 3 : 0, sinceCheck = 0; const TOP = (cave ? 7 : 4) + O + (two ? 2 : 0);
   const checks = [];
-  const foeP = opt.qual ? 0.8 : 0.27 + d * 0.4;
+  let foeP = opt.qual ? 0.8 : 0.27 + d * 0.4;
   const groundFoe = () => pickW(r, bio.foes), airFoe = () => pickW(r, bio.air);
   const putGround = (a, b, y = gy) => { for (let k = a; k < b; k++) g.ground(k, y); };
   const gems = (a, b, y) => { if (two && r() < 0.4) return; for (let k = a; k < b; k++) if (g.get(k, y) === '.') g.set(k, y, 'G'); };
@@ -63,6 +101,7 @@ function horizontal(r, bio, style, depth, chased = false, opt = {}) {
 
   // Start
   putGround(0, 7); g.set(2, gy - 1, 'P'); x = 7;
+  const out = opt.out || {}; out.signs = [];
   const CH = {
     flat() { const w = ri(r, 4, 8); putGround(x, x + w); maybeFoe(x, x + w); if (r() < 0.5) gems(x + 1, x + w - 1, gy - 3); if (r() < 0.12) g.set(x + w - 2, gy - 1, 'T'); else if (r() < 0.06) g.set(x + 1, gy - 1, 'h'); x += w; },
     gap() {
@@ -174,6 +213,14 @@ function horizontal(r, bio, style, depth, chased = false, opt = {}) {
       g.set(x + 3, gy - 1, 'p'); g.set(x + 7, gy - 1, 'Z'); g.set(x + 12, gy - 5, 't'); gems(x + 15, x + 17, gy - 2); x += w;
     },
     arc() { const w = 6; putGround(x, x + w); g.set(x + 2, gy - 2, 'H'); if (!coin(x + 2, gy - 4)) g.set(x + 2, gy - 4, 'G'); x += w; },
+    // Sims: zwei Stufen hinauf zu einem schmalen Vorsprung mit Münze, dahinter wieder hinunter
+    ledge() {
+      if (gy < TOP + 4) return CH.arc();
+      const w = 9; putGround(x, x + w);
+      for (let yy = gy - 2; yy < gy; yy++) { g.set(x + 2, yy, '#'); g.set(x + 3, yy, '#'); } for (let yy = gy - 3; yy < gy; yy++) { g.set(x + 4, yy, '#'); g.set(x + 5, yy, '#'); }
+      if (!coin(x + 5, gy - 6)) g.set(x + 5, gy - 6, 'G'); g.set(x + 4, gy - 5, 'G'); if (r() < foeP && Object.keys(bio.air).length) g.set(x + 7, gy - 5, airFoe());
+      x += w;
+    },
   };
   const pool = { ...bio.chunks };
   if (abyss) { pool.gap = (pool.gap || 1) * 2; pool.bridge = (pool.bridge || 1) * 2.5; pool.flat = 1; pool.dirt = 0; }
@@ -199,8 +246,55 @@ function horizontal(r, bio, style, depth, chased = false, opt = {}) {
     Object.assign(pool, { flat: 0.8, pocket: 0, arc: 0, dirt: (pool.dirt || 0) * 0.3, spikes: 3, gap: 3, bridge: 2.5, crumble: 2.2, saws: 3, arrows: 3, flips: 2.5, troll: 1.2, icicles: cave ? 3 : 1 });
     if (chased) Object.assign(pool, { mover: 0, vent: 0 });
   }
-  while (x < W - 10) {
-    if (sinceCheck > (opt.qual ? 64 : 38) && last !== 'gap') { putGround(x, x + 4); g.set(x + 1, gy - 1, 'C'); checks.push(x + 1); x += 4; sinceCheck = 0; continue; }
+  const lantern = () => { putGround(x, x + 4); g.set(x + 1, gy - 1, 'C'); checks.push(x + 1); x += 4; sinceCheck = 0; };
+  if (opt.v6) {
+    // Dramaturgie: Leitmotiv + Nebenmotiv, vier Akte mit Laternen an den Grenzen
+    const depth0 = depth, d0 = d, foe0 = foeP;
+    const [main, side] = pickMotifs(r, bio, depth0, style, chased);
+    out.motif = main; g.set(5, gy - 1, 'i'); out.signs.push(MOTIFS[main].sign);
+    const ends = [0.2, 0.5, 0.75].map(f => Math.round(7 + (W - 17) * f));
+    const fill = { flat: 1.2, gap: 1, step: 1, pocket: (pool.pocket || 0) * 0.8, arc: (pool.arc || 0) * 0.6 };
+    if (pool.dirt && !chased) fill.dirt = 0.5;
+    // Höhepunkt: Jagd (Finale-Verfolger), Arena (Hinterhalt) oder Sturm (Motive ohne Pause)
+    let climax = 'sturm';
+    if (!chased && depth0 >= 5 && r() < 0.4) climax = 'jagd';
+    else if (!chased && depth0 >= 10 && r() < 0.35) climax = 'arena';
+    out.climax = climax;
+    const safe = k => !(MOTIFS[k] && MOTIFS[k].noChase) && !['mover', 'vent', 'pocket', 'dirt', 'cog', 'ambush'].includes(k);
+    const climaxPool = climax === 'arena' ? { ambush: 3, [main]: 2.5, [side]: 1, gap: 0.6 }
+      : climax === 'jagd' ? Object.fromEntries(Object.entries({ [main]: 4, [side]: 2, gap: 2, crumble: 1.2, pitrun: depth0 >= 4 ? 1 : 0, bridge: 1 }).filter(([k]) => safe(k)))
+      : { [main]: 4, [side]: 3, gap: 0.8, ...(depth0 >= 15 ? { gauntlet: 1.6 } : {}) };
+    if (!Object.keys(climaxPool).length) climaxPool.gap = 1;
+    const acts = [{ flat: 2.5, [main]: 3, gap: 1, step: 1 }, { ...fill, [main]: 5, [side]: 1.5 }, { ...fill, [side]: 4, [main]: 3 }, climaxPool];
+    let act = 0, heat = 0;
+    const tune = a => {
+      depth = a === 0 ? Math.max(1, depth0 - 8) : a === 3 ? depth0 + 2 : depth0; d = diffOf(depth);
+      foeP = a === 0 ? foe0 * 0.6 : a === 2 ? foe0 + 0.08 : a === 3 ? foe0 + 0.12 : foe0;
+    };
+    tune(0);
+    while (x < W - 10) {
+      if (act < 3 && x >= ends[act]) {
+        // eine Münze pro Akt (falls das Motiv keine abgeworfen hat): Kammer, Sims oder Block
+        if (coins < act + 1) { const k = r(); if (k < 0.4 && gy <= 9 + O && !chased) CH.pocket(); else if (k < 0.75) CH.ledge(); else CH.arc(); }
+        act++; tune(act); heat = 0;
+        if (act === 3 && climax === 'jagd') { lantern(); g.set(x - 2, gy - 1, 'i'); out.signs.push(CLIMAX_SIGN[cave ? 'decke' : 'wurm']); out.finale = { rev: 1, fromX: x + 2, chase: { kind: cave ? 'decke' : 'wurm', speed: Math.min(1.45, 1.05 + d0 * 0.4), delay: 30 } }; }
+        else lantern();
+        continue;
+      }
+      if (sinceCheck > 38 && last !== 'gap') { lantern(); continue; }
+      // Atempause nach harten Stellen (nicht im Höhepunkt)
+      if (act < 3 && heat >= 3) { const w = ri(r, 4, 6); putGround(x, x + w); gems(x + 1, x + w - 1, gy - 3); if (r() < 0.12) g.set(x + w - 2, gy - 1, 'h'); x += w; sinceCheck += w; heat = 0; last = 'rest'; continue; }
+      const P = acts[act];
+      let name = pickW(r, P); if (name === last && r() < 0.5) name = pickW(r, P);
+      if (!CH[name]) name = 'flat';
+      const x0 = x; CH[name](); last = name; sinceCheck += x - x0;
+      heat = HARD.has(name) ? heat + 1 : Math.max(0, heat - 1);
+      // Höhenwechsel zwischen flachen Motiven, damit keine endlose Gerade entsteht
+      if (FLATS.has(name) && x < W - 14 && r() < 0.55) { const x1 = x; (r() < 0.6 ? CH.step : CH.gap)(); sinceCheck += x - x1; }
+    }
+    depth = depth0; d = d0; foeP = foe0;
+  } else while (x < W - 10) {
+    if (sinceCheck > (opt.qual ? 64 : 38) && last !== 'gap') { lantern(); continue; }
     let name = pickW(r, pool); if (name === last && r() < 0.7) name = pickW(r, pool);
     const x0 = x, gy0 = gy; CH[name](); last = name; sinceCheck += x - x0; 
   }
@@ -323,12 +417,13 @@ function upperRoute(g, r, bio, d, checks, goalX) {
 }
 
 /* ---------- Senkrechter Schacht ---------- */
-function shaft(r, bio, depth) {
+function shaft(r, bio, depth, out = null, chase = null) {
   const d = diffOf(depth), W = 20, H = ri(r, 42, 56) + Math.round(d * 16);
   const g = new Grid(W, H);
   for (let y = 0; y < H; y++) { g.set(0, y, '#'); g.set(W - 1, y, '#'); }
   for (let x = 0; x < W; x++) { g.set(x, H - 1, '#'); g.set(x, H - 2, '#'); }
   g.set(3, H - 3, 'P');
+  if (out) { g.set(6, H - 3, 'i'); out.signs = [chase ? (chase.kind === 'lava' ? 'DIE GLUT STEIGT. KLETTERN, NICHT ZÖGERN!' : 'DAS WASSER STEIGT. KLETTERN, NICHT ZÖGERN!') : 'NACH OBEN. NICHT NACH UNTEN SCHAUEN.']; }
   let y = H - 2, px = 2, coins = 0, sinceCheck = 0;
   const coin = (cx, cy) => { if (coins < 3 && g.get(cx, cy) === '.') { g.set(cx, cy, 'O'); coins++; } };
   let opw = 3;
@@ -341,8 +436,9 @@ function shaft(r, bio, depth) {
     if (big) { g.set(Math.max(1, Math.min(W - 2, px + 1)), y - 1, 'B'); nx = Math.max(1, Math.min(W - 1 - pw, px + ri(r, -2, 2))); }
     // feste oder bröckelnde Plattformen nur, wenn sie nicht direkt über der alten liegen (sonst Kopfstoss)
     const overlap = nx < px + opw && nx + pw > px;
-    const solid = '=';
+    const solid = out && !overlap && !big && y < H - 6 && r() < 0.15 + d * 0.3 ? 'c' : '=';
     for (let k = 0; k < pw; k++) g.set(nx + k, ny, solid);
+    if (out && solid === '=' && pw >= 4 && depth >= 8 && r() < 0.12 + d * 0.15 && g.get(nx + pw - 1, ny - 1) === '.') g.set(nx + pw - 1, ny - 1, 'p');
     if (r() < 0.25 + d * 0.3) { if (pw >= 4 && r() < 0.5) g.set(nx + 1, ny - 1, pickW(r, bio.foes)); else if (Object.keys(bio.air).length) g.set(Math.max(2, Math.min(W - 3, nx + ri(r, -3, pw + 2))), ny - 2, pickW(r, bio.air)); }
     if (r() < 0.45) g.set(nx + Math.floor(pw / 2), ny - 2, 'G');
     sinceCheck += rise;
@@ -378,12 +474,13 @@ function generateOnce(seed, depth, tryN) {
   let chase = null;
   if (style === 'schacht' && depth >= 6 && r() < 0.35) chase = { kind: ['bau', 'moder', 'uhrturm'].includes(bio.id) ? 'lava' : 'flut', speed: Math.min(0.55, 0.3 + depth * 0.005), delay: 150 };
   else if (style !== 'schacht' && depth >= 10 && r() < 0.25) chase = { kind: style === 'hoehle' ? 'decke' : 'wurm', speed: Math.min(1.55, 1.05 + depth * 0.008), delay: 120 };
-  const map = style === 'schacht' ? shaft(r, bio, depth) : horizontal(r, bio, style, depth, !!chase, { v5: true });
+  const out = {};
+  const map = style === 'schacht' ? shaft(r, bio, depth, out, chase) : horizontal(r, bio, style, depth, !!chase, { v5: true, v6: true, out });
   const noun = NOUN[style][Math.floor(r() * NOUN[style].length)];
-  let adj = ADJ[Math.floor(r() * ADJ.length)]; if (noun in masc) adj = adj.replace(/e$/, 'er');
+  let adj = ADJ[Math.floor(r() * ADJ.length)]; if (out.motif && MOTIF_ADJ[out.motif] && r() < 0.6) adj = MOTIF_ADJ[out.motif]; if (noun in masc) adj = adj.replace(/e$/, 'er');
   const width = map[0].length, par = Math.round(style === 'schacht' ? 30 + map.length * 0.9 : 20 + width * 0.42);
   const elite = depth >= 12 ? Math.min(0.4, (depth - 11) * 0.018) : 0;
-  return { id: `∞${depth}-${seed}`, name: `${adj} ${noun}`, theme: bio.id, biome: bio.name, style, par: chase ? Math.round(par * 0.8) : par, map, signs: [], gen: true, seed, depth, chase, elite };
+  return { id: `∞${depth}-${seed}`, name: `${adj} ${noun}`, theme: bio.id, biome: bio.name, style, par: chase ? Math.round(par * 0.8) : par, map, signs: out.signs || [], gen: true, seed, depth, chase, elite, ...(out.finale ? { finale: out.finale } : {}), ...(out.motif ? { motif: out.motif, climax: out.climax } : {}) };
 }
 // Seeds der endlosen Tiefen: aus dem Welt-Seed und der Tiefe
 export const STYLE_NAME = { lauf: 'Pfad', hoehle: 'Höhle', abgrund: 'Abgrund', schacht: 'Schacht' };
