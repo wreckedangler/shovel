@@ -845,10 +845,12 @@ function applyA11y() {
   if (a && b) { a.dataset.k = A.swapAB ? 'attack' : 'jump'; b.dataset.k = A.swapAB ? 'jump' : 'attack'; a.innerHTML = A.swapAB ? 'B<em>Schaufel</em>' : 'A<em>Sprung</em>'; b.innerHTML = A.swapAB ? 'A<em>Sprung</em>' : 'B<em>Schaufel</em>'; }
 }
 // Automatische Grafikstufe: dauerhaft langsame Bilder schalten Wetter, Vordergrund und Farblicht zurück
-let frameEma = 16, slowFrames = 0, fastFrames = 0;
+// Zusätzlich Ruckler: fallen in 3 Sekunden mehr als 8 % der Bilder aus, wird ebenfalls gespart
+let frameEma = 16, slowFrames = 0, fastFrames = 0, winN = 0, winSlow = 0;
 function autoQuality(dt) {
   frameEma += (dt - frameEma) * 0.05;
-  const at = R.atmo; if (!at || D.quality !== 'auto' || mode !== 'play') return;
+  const at = R.atmo; if (!at || D.quality !== 'auto' || mode !== 'play' || document.hidden || dt > 250) return;
+  if (++winN >= 180) { if (winSlow > 14 && !at.low) { at.low = true; slowFrames = 0; } winN = 0; winSlow = 0; } else if (dt > 24) winSlow++;
   if (frameEma > 21) { if (++slowFrames > 120 && !at.low) { at.low = true; slowFrames = 0; } } else slowFrames = 0;
   if (frameEma < 13) { if (++fastFrames > 600 && at.low) { at.low = false; fastFrames = 0; } } else fastFrames = 0;
 }
@@ -1518,7 +1520,7 @@ initArena({ D, save, sfx, show, ic, esc, R, stage, toast, moment, grantKey, toda
   menuT: () => menuT, setMenu: m => { lastMenu = m; }, inMenu: m => lastMenu === m && mode === 'menu' });
 ui.addEventListener('click', e => { const b = e.target.closest('[data-ar]'); if (b) { unlockAudio(); arenaClick(b); } });
 ui.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { unlockAudio(); treasuryClick(b); } });
-if (/[?&]debug/.test(location.search)) window.__sh = { get game() { return game; }, startLevel: id => startLevel(id), title: () => title(), get match() { return match; } };
+if (/[?&]debug/.test(location.search)) window.__sh = { get R() { return R; }, get game() { return game; }, startLevel: id => startLevel(id), title: () => title(), get match() { return match; } };
 splash();
 refreshLogo(() => { if (mode === 'menu' && document.querySelector('.title')) title(); else if (document.querySelector('.splash')) splash(); });
 requestAnimationFrame(loop);
