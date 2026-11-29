@@ -74,8 +74,12 @@ export class Renderer {
     this.t++;
     const tg = this.target(g);
     this.cam.x += (tg.x - this.cam.x) * 0.14; this.cam.y += (tg.y - this.cam.y) * 0.1;
-    const sk = g.shake * (this.shakeMul ?? 1), sh = sk ? (Math.random() - 0.5) * sk : 0;
-    const cx = Math.round(this.cam.x + sh), cy = Math.round(this.cam.y + (sk ? (Math.random() - 0.5) * sk : 0));
+    // Wackeln als zusammenhängende Schwingung statt Zufallsflimmern, dazu ein gerichteter Stoss bei Treffern
+    const mul = this.shakeMul ?? 1, sk = g.shake * mul, t = this.t;
+    const sh = sk ? sk * 0.5 * (Math.sin(t * 1.7) * 0.65 + Math.sin(t * 3.1 + 2) * 0.35) : 0;
+    const sv = sk ? sk * 0.5 * (Math.sin(t * 2.3 + 1) * 0.65 + Math.sin(t * 3.7) * 0.35) : 0;
+    this.kx = (this.kx || 0) * 0.78; this.ky = (this.ky || 0) * 0.78;
+    const cx = Math.round(this.cam.x + sh + this.kx * mul), cy = Math.round(this.cam.y + sv + this.ky * mul);
 
     // Kulisse
     const bg = S.backdrop(th, H);
@@ -120,7 +124,32 @@ export class Renderer {
     A.light(x, g, cx, cy, this.t);
     A.fore(x, g.level.theme, cx, cy, H);
     A.weather(x, g, cx, cy, this.t, true);
+    this.vignette(g);
     this.hud(g, ghosts);
+  }
+
+  // Treffer-Rückmeldung der Kamera (nur Darstellung, beeinflusst das Spiel nicht)
+  impulse(name, ex, ey, p) {
+    const K = { hit: 1.4, poof: 2.2, hurt: 3, thud: 2.6, boom: 2.6, pop: 1.8, bossDie: 5, chest: 1.2, crack: 1.5 }[name];
+    if (!K || !p) return;
+    if (name === 'hurt') { this.hurtV = 1; this.kx = (this.kx || 0) + (Math.sign(p.vx) || 1) * K; this.ky = (this.ky || 0) - 1; return; }
+    if (ex == null) { this.ky = (this.ky || 0) + K * 0.6; return; }
+    const dx = ex - p.x, dy = ey - p.y, l = Math.hypot(dx, dy) || 1;
+    this.kx = (this.kx || 0) + dx / l * K; this.ky = (this.ky || 0) + dy / l * K * 0.6;
+  }
+  // Roter Rand beim Treffer, pulsierend bei letztem Herz
+  vignette(g) {
+    const p = g.p, x = this.x, W = this.W, H = this.H;
+    this.hurtV = (this.hurtV || 0) * 0.9;
+    const low = !p.dead && p.hp > 0 && p.hp <= 1 && p.maxhp > 2 ? 0.16 + 0.1 * Math.sin(this.t / 9) : 0;
+    const a = Math.min(0.55, Math.max(this.hurtV * 0.5, low));
+    if (a < 0.02) return;
+    if (!this.vg || this.vg.w !== W || this.vg.h !== H) {
+      const gr = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.72);
+      gr.addColorStop(0, 'rgba(160,0,0,0)'); gr.addColorStop(1, 'rgba(170,10,10,1)');
+      this.vg = { w: W, h: H, gr };
+    }
+    x.globalAlpha = a; x.fillStyle = this.vg.gr; x.fillRect(0, 0, W, H); x.globalAlpha = 1;
   }
 
   // Verfolger zeichnen: steigende Flut/Lava oder Wurm/Einsturz von links

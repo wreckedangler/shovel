@@ -18,7 +18,7 @@ async function decodeGhost(code) {
   return decodeGhostOld(code);
 }
 import { save } from './save.js';
-import { online, uploadGhost, topGhosts , uploadDailyRun, fetchDailyMarks, dailyBetter , cloudSave, cloudLoad, uploadDeaths, uploadRuns } from './online.js';
+import { online, uploadGhost, topGhosts , uploadDailyRun, fetchDailyMarks, dailyBetter , cloudSave, cloudLoad, uploadDeaths, uploadRuns, reportError } from './online.js';
 import { AI_LEVELS, AI_DEFAULT, AI_HINT, aiLevelOf } from './brain.js';
 import { startPresence, onOnline, onlineCount } from './presence.js';
 import * as S from './sprites.js';
@@ -97,6 +97,21 @@ initSkin();
 const embers = [];
 let match = null, liveDuel = null;
 let curCodes = [], mode = 'menu', game = null, ghosts = [], level = null, doneT = 0, menuT = 0;
+
+/* ---------- Absturzmeldungen: jede Fehlerart einmal pro Sitzung, höchstens 8 ---------- */
+const errSeen = new Map();
+function onClientError(msg, src, stack) {
+  try {
+    const key = String(msg).slice(0, 120) + '|' + String(src || '').slice(0, 80);
+    if (errSeen.has(key)) { errSeen.set(key, errSeen.get(key) + 1); return; }
+    if (errSeen.size >= 8) return; errSeen.set(key, 1);
+    const d = typeof D !== 'undefined' ? D : null; if (d && d.tele === false) return;
+    reportError({ device: d && d.device ? String(d.device).slice(0, 40) : null, version: CONFIG.version, msg: String(msg).slice(0, 300), src: String(src || '').slice(0, 200), stack: String(stack || '').slice(0, 2000),
+      ctx: `${mode}${level ? ' ' + level.id : ''}${game ? ' f' + game.frame : ''}`.slice(0, 200), ua: navigator.userAgent.slice(0, 200) });
+  } catch {}
+}
+addEventListener('error', e => { if (e.message) onClientError(e.message, `${e.filename || ''}:${e.lineno || 0}:${e.colno || 0}`, e.error && e.error.stack); });
+addEventListener('unhandledrejection', e => { const r = e.reason; onClientError(r && r.message ? r.message : String(r), 'promise', r && r.stack); });
 
 // Auflösung je nach Gerät:
 // Handy hochkant: Spielfeld oben (11 Kacheln breit), Steuerung darunter, nichts verdeckt.
@@ -181,7 +196,7 @@ function tick() {
   for (const e of game.events) {
     if (e.name === 'step') { stepSound(surfaceOf(e.v)); continue; }
     sfx(e.name, e.v);
-    haptic(e.name);
+    haptic(e.name); R.impulse(e.name, e.x, e.y, game.p);
     if (e.name === 'unlock') unlockWeapon(e.v, true);
     if (e.name === 'check') moment('LATERNE ENTZÜNDET', 'Hier kehrst du zurück', 'gold', 2.6);
     if (e.name === 'bossDie') moment('GROSSER FEIND BEZWUNGEN', level.name, 'gold', 4.6);

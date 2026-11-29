@@ -30,8 +30,12 @@ export function setAudio(sfx, music) {
   if (musicGain) musicGain.gain.value = music ? 0.32 : 0;
 }
 
+// Tonhöhen-Streuung: dieselben Geräusche klingen nie exakt gleich (kein Maschinengewehr-Effekt)
+let pitch = 1;
+const VARY = { hit: 0.12, poof: 0.14, swing: 0.1, dig: 0.12, clink: 0.08, crumble: 0.15, thud: 0.1, pop: 0.12, boom: 0.1, hurt: 0.08, jump: 0.05, blob: 0.15, screech: 0.1, knock: 0.06, flip: 0.1 };
 function osc(type, f0, f1, dur, vol, when = 0, out = sfxGain) {
   if (!ac) return;
+  if (out === sfxGain && pitch !== 1) { f0 *= pitch; f1 *= pitch; }
   const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t);
   if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
@@ -43,7 +47,7 @@ function noise(dur, vol, freq = 1200, when = 0) {
   if (!ac) return;
   if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   const t = ac.currentTime + when, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = freq;
+  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = freq * pitch; s.playbackRate.value = pitch;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   s.connect(f).connect(g).connect(sfxGain); s.start(t); s.stop(t + dur + 0.02);
 }
@@ -115,7 +119,14 @@ const SFX = {
   nope: () => osc('square', 160, 120, 0.15, 0.1),
   click: () => osc('square', 880, 880, 0.04, 0.06),
 };
-export function sfx(name, v) { if (ac && SFX[name]) SFX[name](v); }
+const lastAt = {};
+export function sfx(name, v) {
+  if (!ac || !SFX[name]) return;
+  // Gleiches Geräusch im selben Augenblick nur einmal (Flächentreffer, Kettenblitz) – sonst wird es übersteuert laut
+  const now = ac.currentTime; if (VARY[name] && now - (lastAt[name] ?? -1) < 0.025) return; lastAt[name] = now;
+  const r = VARY[name]; pitch = r ? 1 + (Math.random() - 0.5) * 2 * r : 1;
+  try { SFX[name](v); } finally { pitch = 1; }
+}
 
 /* ---------- Raum, Umgebung, Schritte, Spannung ---------- */
 // Hall je nach Ort: Höhlen hallen stark, Hallen mittel, draussen kaum

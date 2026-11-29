@@ -81,6 +81,12 @@ export async function uploadRuns(rows) {
   try { const r = await fetch(`${CONFIG.supabaseUrl}/rest/v1/level_runs`, { method: 'POST', headers: { ...headers(), Prefer: 'return=minimal' }, body: JSON.stringify(rows) }); return r.ok; } catch { return false; }
 }
 
+/* ---------- Fehlermeldungen (anonym, für die Fehlersuche) ---------- */
+export function reportError(row) {
+  if (!online()) return;
+  try { fetch(`${CONFIG.supabaseUrl}/rest/v1/client_errors`, { method: 'POST', keepalive: true, headers: { ...headers(), Prefer: 'return=minimal' }, body: JSON.stringify(row) }).catch(() => {}); } catch {}
+}
+
 /* ---------- Schatten-Arena ---------- */
 const rpc = (fn, body) => fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/${fn}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
 // Eigenen Schatten hochladen; liefert die öffentliche Nummer des Schattens
