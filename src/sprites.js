@@ -100,6 +100,12 @@ export function heroParts(armor) { return parts(armor); }
 // Farben der gehaltenen Schaufel/Waffe für den neuen Helden (hero2.js)
 export function bladeColors(tier, weapon) {
   const wp = weapon && weaponById(weapon);
+  // die echte Pixelwaffe (waagrecht, Griff links), damit jede Waffe ihre eigene Form behält
+  const img = wp ? bladeSet(weaponRows(wp), weaponPal(wp)).shH[0] : bladeSet(SHOVEL_ART[tier].rows, SHOVEL_ART[tier].pal).shH[0];
+  const base = bladeColorsRaw(tier, weapon, wp);
+  return { ...base, img, k: 1.75 };
+}
+function bladeColorsRaw(tier, weapon, wp) {
   if (wp) { const q = weaponPal(wp); return { h: q.h, H: mixHex(q.h, '#ffffff', 0.25), s: q.s, S: q.S, g: wp.light, glow: wp.light }; }
   const q = (SHOVEL_ART[tier] || SHOVEL_ART[0]).pal;
   return { h: q.h, H: q.H || q.h, s: q.s, S: q.S || q.w || q.s, g: q.x || '#d4b46a', glow: tier >= 7 ? (q.g || q.w || '#ffd27a') : null };

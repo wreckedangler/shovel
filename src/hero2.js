@@ -32,6 +32,14 @@ class Pen {
     for (const g of [this.x, this.y]) { g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.stroke(); }
   }
   limb(a, b, w, col) { this.ln([a, b], col, w); }
+  // Pixelbild (z. B. die echte Waffe) entlang einer Linie a→b, Spitze bei b; k = Einheiten je Bildpixel
+  image(img, a, b, k) {
+    this.part();
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), w = img.width * k, h = img.height * k;
+    const sil = document.createElement('canvas'); sil.width = img.width; sil.height = img.height;
+    const sx = sil.getContext('2d'); sx.drawImage(img, 0, 0); sx.globalCompositeOperation = 'source-in'; sx.fillStyle = `rgb(${this.n},0,0)`; sx.fillRect(0, 0, sil.width, sil.height);
+    for (const [g, im] of [[this.x, img], [this.y, sil]]) { g.save(); g.translate(b[0], b[1]); g.rotate(ang); g.imageSmoothingEnabled = false; g.drawImage(im, -w, -h / 2, w, h); g.restore(); }
+  }
   glowc(col) { this.glow.add(col.toLowerCase()); return col; }
   horn(p0, p1, p2, r0, col, sh) {
     this.part(); const pts = bez(p0, p1, p2, 16);
@@ -84,7 +92,7 @@ function pixelate(pen, scale, K, rim) {
 /* ---------- Haltungen ---------- */
 // Gelenke je Haltung; die Waffe gehört nur zur Kampfhaltung (im Spiel zeichnet sie der Renderer selbst)
 export const POSES = {
-  stance: { lean: 0, hipB: [17, 31], kneeB: [12.6, 37.6], ankB: [9.6, 44.6], hipF: [22.6, 31.6], kneeF: [27, 37.4], ankF: [26.6, 44.4], shB: [14, 19], elB: [15, 25], haB: [21, 23.6], shF: [25, 19], elF: [29, 24], haF: [27, 30.3], head: [20, 11], weapon: [[8, 9], [33.5, 37.5]], cape: 1 },
+  stance: { lean: 0, hipB: [17, 31], kneeB: [12.6, 37.6], ankB: [9.6, 44.6], hipF: [22.6, 31.6], kneeF: [27, 37.4], ankF: [26.6, 44.4], shB: [14, 19], elB: [16, 25], haB: [23, 23.4], shF: [25, 19], elF: [30, 24], haF: [28.4, 28.6], head: [20, 11], weapon: [[19, 19], [42, 42.4]], cape: 1 },
 };
 
 /* ---------- Bausteine ---------- */
@@ -420,7 +428,10 @@ export function drawHero2(parts, blade, poseName = 'stance', scale = 1, K = '#14
   hips(p, cl, legStyle);
   front();
   skirtFront(p, cl, skirt);
-  if (J.weapon) shovel(p, J.weapon[0], J.weapon[1], blade);
+  if (J.weapon) {
+    if (blade && blade.img) p.image(blade.img, J.weapon[0], J.weapon[1], Math.max(1.5, Math.min(2.1, 30 / blade.img.width)));
+    else shovel(p, J.weapon[0], J.weapon[1], blade);
+  }
   p.limb(J.shF, J.elF, 4.6, cb.m); p.limb(J.elF, J.haF, 4, cb.m); p.ell(J.haF[0], J.haF[1], 2.4, 2.2, cb.hl);
   p.ell(J.haB[0], J.haB[1], 2.3, 2.1, cb.hl);
   pauldron(p, cb, tierTorso, look(B).d || [], true);
