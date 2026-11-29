@@ -32,10 +32,10 @@ function hurtFoe(g, e, dmg, dir, src) {
   if (e.hp <= 0) {
     if (e === g.boss) return g.bossDefeated(e);
     if (e.elite === 'teilt' && !e.mini && MAKERS[e.type]) for (const d of [-1, 1]) { const m = MAKERS[e.type](e.x + d * 6, e.y - 4); m.mini = true; m.hp = 1; m.vx = d * 1.5; m.vy = -2; m.loot = 4; g.add(m); }
-    e.dead = true; g.kills++; g.freeze = Math.max(g.freeze, 5); g.ev(e.golden ? 'golden' : 'poof', e.x, e.y); g.addRush(e.golden ? 40 : 12);
+    e.dead = true; g.kills++; g.freeze = Math.max(g.freeze, 5); g.ev(e.golden ? 'golden' : 'poof', e.x, e.y); if (!e.respawned) g.addRush(e.golden ? 40 : 12);
     if (e.golden) { g.banner = { text: 'GOLDENER GEGNER!', col: '#ffd84a', t: 60 }; g.burst(e.x + e.w / 2, e.y, 30, 'gold', 3, 0.05, 40); }
     g.burst(e.x + e.w / 2, e.y + e.h / 2, 14, 'poof', 2, 0.02, 24);
-    g.dropGems(e.x + e.w / 2, e.y, e.loot || 8);
+    if (!e.respawned) g.dropGems(e.x + e.w / 2, e.y, e.loot || 8);
   }
 }
 const foeBase = (o) => ({ foe: true, iframe: 0, flash: 0, vx: 0, vy: 0, hurtBy: hurtFoe, ...o });

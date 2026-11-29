@@ -20,6 +20,12 @@ export { T, fsin, fcos } from './core.js';
 
 
 // Fassung 4: Zusatzschaden je Gebiet [Gegner, Bosskampf]. Welt 1 bleibt mit Grundausrüstung schaffbar.
+// Flache Kopie eines Gegners samt eigener Kopien von Listen/Mengen/Objekten (Funktionen bleiben geteilt)
+function snapFoe(e) {
+  const o = {};
+  for (const k in e) { const v = e[k]; o[k] = v instanceof Set ? new Set(v) : v instanceof Map ? new Map(v) : Array.isArray(v) ? v.slice() : v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype ? { ...v } : v; }
+  return o;
+}
 export function dmgRamp(id) {
   const [w, n] = String(id).split('-');
   const deep = /^∞(\d+)-/.exec(String(id));
@@ -70,7 +76,7 @@ export function hardness(id) {
 export class Game {
   constructor(level, gear, opt = {}) {
     this.level = level;
-    this.enemyRevision = opt.enemyRevision ?? 6;
+    this.enemyRevision = opt.enemyRevision ?? 7;  // 7: Gegner kehren beim Wiederbeleben zurück
     // Stärke der Boss-KI (0–4, Standard 2), steht in jeder Wiederholung
     this.aiLevel = aiLevelOf(opt.ai);
     this.armorRevision = opt.armorRevision ?? 3;
@@ -274,6 +280,8 @@ export class Game {
       land: 0, dash: 0, dashUsed: false,
     };
     if (!level.trial && level.duel == null && Number.isInteger(opt.roamerSeed)) populateRoamers(this, opt.roamerSeed);
+    // Fassung 7: Ausgangszustand aller normalen Gegner merken – nach einem Tod kehren sie zurück (Bosse, Häuptlinge und Goldene nicht)
+    if (this.enemyRevision >= 7) this.foeSpawns = this.ents.filter(e => e.foe && e !== this.boss && !e.isChief && !e.legend && !e.golden).map(e => [e, snapFoe(e)]);
     p.onGround = false;
     if (opt.curses && opt.curses.einherz) p.hp = p.maxhp = 1;
     // Meister-Sets, Signaturwaffen und Duell-Bedingungen (sets.js)
@@ -887,6 +895,14 @@ export class Game {
     if (this.boss && this.boss.state !== 'idle' && !this.boss.dead) this.resetBoss();
     if (this.chase) { this.chase.pos = this.chase.vert ? this.check.y + 150 : this.check.x - 130; this.chase.t = 0; if (this.chase.fromX != null && this.check.x < this.chase.fromX) { this.chase.armed = false; this.chase.pos = -9999; } }
     for (const e of this.ents) if (e.type === 'icicle') { e.state = 'hang'; e.x = e.ox; e.y = e.oy; e.vy = 0; }
+    // Gegner kehren zurück (ohne neue Beute); direkt an der Laterne bleibt Platz zum Durchatmen
+    if (this.foeSpawns) for (const [e, sn] of this.foeSpawns) {
+      if (Math.abs(sn.x - this.check.x) < 56 && Math.abs(sn.y - this.check.y) < 48) continue;
+      if (!e.dead && e.hp >= sn.hp && Math.abs(e.x - sn.x) < 2 && Math.abs(e.y - sn.y) < 2) continue;
+      const back = e.dead;
+      Object.assign(e, snapFoe(sn)); e.dead = false;
+      if (back) e.respawned = true;
+    }
     for (const [k, f] of this.flips) { this.setT(f.tx, f.ty, 'K'); this.flips.delete(k); }
     this.ents = this.ents.filter(e => e.type !== 'eproj');
   }
