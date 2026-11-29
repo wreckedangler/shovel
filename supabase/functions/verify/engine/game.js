@@ -51,10 +51,26 @@ export function hpRamp(id) {
   return 1;
 }
 
+// Fassung 6: Härtegrad je Gebiet. inv = Anteil der Schutzzeit nach einem Treffer, heals = Heilungen pro Level,
+// elite = Mindestanteil an Elitegegnern. Welt 1 bleibt einsteigerfreundlich.
+export function hardness(id) {
+  const [w, n] = String(id).split('-');
+  const deep = /^∞(\d+)-/.exec(String(id));
+  if (deep) { const d = +deep[1]; return { inv: Math.max(0.55, 1 - d * 0.012), heals: d >= 30 ? 2 : 3, elite: Math.min(0.3, d * 0.008) }; }
+  if (w === '1' && n !== 'G') return { inv: 1, heals: 4, elite: 0 };
+  if (w === '2') return { inv: 0.9, heals: 4, elite: 0.05 };
+  if (w === '3') return { inv: 0.8, heals: 3, elite: 0.1 };
+  if (w === '4') return { inv: +n <= 5 ? 0.72 : 0.65, heals: +n <= 5 ? 3 : 2, elite: +n <= 5 ? 0.14 : 0.2 };
+  if (w === 'Q') return { inv: 0.6, heals: 1, elite: 0.5 };
+  if (w === 'D') return { inv: 0.75, heals: 2, elite: 0 };
+  if (w === 'X' || n === 'G') return { inv: 0.7, heals: 2, elite: 0.2 };
+  return { inv: 1, heals: 4, elite: 0 };
+}
+
 export class Game {
   constructor(level, gear, opt = {}) {
     this.level = level;
-    this.enemyRevision = opt.enemyRevision ?? 5;
+    this.enemyRevision = opt.enemyRevision ?? 6;
     // Stärke der Boss-KI (0–4, Standard 2), steht in jeder Wiederholung
     this.aiLevel = aiLevelOf(opt.ai);
     this.armorRevision = opt.armorRevision ?? 3;
@@ -207,7 +223,8 @@ export class Game {
     const cu = this.curse = opt.curses || {};
     const foes = this.ents.filter(e => e.foe && e !== this.boss);
     if (cu.flut) for (const e of foes) if (MAKERS[e.type] && !e.float) { const c = MAKERS[e.type](e.x + 18, e.y); if (!this.solid(Math.floor((c.x + c.w) / T), Math.floor((c.y + 2) / T))) this.add(c); }
-    const eliteP = cu.elite ? 1 : opt.elite || 0;
+    this.hard = this.enemyRevision >= 6 ? hardness(level.id) : null;
+    const eliteP = cu.elite ? 1 : Math.max(opt.elite || 0, this.hard ? this.hard.elite : 0);
     for (const e of this.ents) if (e.foe && e !== this.boss && MAKERS[e.type] && this.rand() < eliteP) {
       e.elite = this.enemyRevision >= 3 ? ['schnell', 'zaeh', 'teilt', 'wut'][Math.floor(this.rand() * 4)] : ['schnell', 'zaeh', 'teilt'][Math.floor(this.rand() * 3)];
       if (e.elite === 'wut') e.dmg = (e.dmg || 1) + 1;
@@ -277,6 +294,7 @@ export class Game {
     const hp0 = e.hp; e.hurtBy(this, e, dmg, dir, src);
     if (e.hp === hp0) return;
     if (big) this.bossAfterHit(e, hp0 - e.hp);
+    if (this.hard && (e === this.boss || e.isChief) && !e.legend && !e.dead && e.hp > 0) this.bossPhase(e);
     const m = this.mod, p = this.p, alive = !e.dead && e.hp > 0 && e.foe;
     if (m.poison && alive) e.poison = 181;
     if (m.frost && alive && e !== this.boss) { e.frozen = 180; this.burst(cx(e), e.y + e.h / 2, 8, 'ice', 1.4, 0, 16); }
@@ -316,6 +334,28 @@ export class Game {
       this.burst(cx(e), e.y + e.h / 2, 26, 'spark', 3.2, 0, 26);
       this.num(cx(e), e.y - 10, 'KONTER', '#ff7a5a');
       if (near) { this.hurtPlayer(2, d); p.vx = d * 4.6; p.vy = -4.2; p.onGround = false; }
+    }
+  }
+  // Fassung 6: Phasen. Ab halben Leben wird der Boss schneller und ruft Verstärkung, ab einem Viertel rast er.
+  bossPhase(e) {
+    const p = this.p, next = !e.phase2 && e.hp * 2 <= e.maxhp ? 2 : !e.phase3 && e.hp * 4 <= e.maxhp ? 3 : 0;
+    if (!next) return;
+    if (next === 2) e.phase2 = true; else e.phase3 = true;
+    e.iframe = 50; e.chain = 0; e.winDmg = 0;
+    this.shake = Math.max(this.shake, 10); this.freeze = Math.max(this.freeze, 10); this.ev('roar', e.x, e.y);
+    this.burst(cx(e), e.y + e.h / 2, 40, 'spark', 3.6, 0, 30);
+    this.banner = { text: next === 2 ? 'ZORNIG' : 'RASEND', sub: next === 2 ? 'Der Gegner wird schneller und ruft Verstärkung' : 'Letzte Kräfte – keine Gnade', col: next === 2 ? '#ff9a50' : '#ff4a3a', t: 80 };
+    // Druckwelle stösst den Helden zurück
+    const d = sign(cx(p) - cx(e)) || 1;
+    if (Math.abs(cx(p) - cx(e)) < 90 && !p.dead) { p.vx = d * 5; p.vy = -4.6; p.onGround = false; this.hurtPlayer(1, d); }
+    // Verstärkung (nicht in Duellen und Arenen): zwei Gegner der Welt fallen von oben herab
+    if (e.type !== 'duelist' && !this.level.arena && String(this.level.id)[0] !== '1') {
+      const w = String(this.level.id)[0], kind = { 1: 'beetle', 2: 'knight', 3: 'spitter' }[w] || 'blorb', n = next === 2 ? 2 : 1;
+      for (let k = 0; k < n; k++) {
+        const ax = Math.max(2 * T, Math.min((this.w - 3) * T, cx(e) + (k ? -1 : 1) * 70)), m = MAKERS[kind](ax, e.y - 50);
+        m.hp = Math.ceil(m.hp * Math.max(1, hpRamp(this.level.id))); m.elite = 'wut'; m.dmg = (m.dmg || 1) + 1; m.loot = 6;
+        this.add(m); this.burst(ax + 6, e.y - 46, 12, 'poof', 2, 0, 20);
+      }
     }
   }
   // Bodenstoss: trifft Gegner rund um (x, y)
@@ -490,6 +530,7 @@ export class Game {
       if (e.slowT > 0 && e.slowT-- % 2) continue;
       e.update(this, e);
       if (!e.dead && (e.elite === 'schnell' || (e === this.boss && this.bossTier && this.frame % Math.max(3, 7 - this.bossTier) === 0))) e.update(this, e);
+      if (this.hard && !e.dead && e.phase2 && e.state !== 'dying' && this.frame % (e.phase3 ? 4 : 6) === 0) e.update(this, e);
       // Wütende Elite: stürmt auf den Helden zu, sobald er nah ist (Bodengegner)
       if (!e.dead && e.elite === 'wut' && !e.float && !this.p.dead && Math.abs(cx(this.p) - cx(e)) < 120 && Math.abs(this.p.y - e.y) < 48) { const v = e.vx; e.vx = sign(cx(this.p) - cx(e)) * 1.1; this.moveX(e); e.vx = v; }
     }
@@ -764,7 +805,7 @@ export class Game {
     if (dmg <= 0) return;
     this.quenchEmber();
     p.hp -= dmg + (this.af.glass ? 1 : 0); this.hurtCount++; this.bossHurt++; if (!this.rushT) this.rush = Math.max(0, this.rush - 45);
-    p.inv = this.ar.inv || 50; this.freeze = Math.max(this.freeze, 4); this.chain = 0; p.hurt = Math.round(14 * this.ar.kb) + 4;
+    p.inv = Math.round((this.ar.inv || 50) * (this.hard ? this.hard.inv : 1)); this.freeze = Math.max(this.freeze, 4); this.chain = 0; p.hurt = Math.round(14 * this.ar.kb) + 4;
     p.vx = (dir || -p.face) * 2.2 * this.ar.kb; p.vy = spike ? -6 : -3; p.onGround = false; p.jumping = false;
     this.shake = 5; this.ev('hurt');
     if (this.af.ember) {

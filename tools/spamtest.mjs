@@ -22,7 +22,7 @@ function fight(L, rev) {
   return { s: (t / 60).toFixed(1), dmg, won: b.dead || b.state === 'dying' };
 }
 for (const id of IDS) {
-  const L = levelById(id), a = fight(L, 4), c = fight(L, 5);
+  const L = levelById(id), a = fight(L, 4), c = fight(L, undefined);
   if (a.won && c.won && +c.s < +a.s * 1.2) { console.log('ZU LEICHT wegzuklopfen: ' + id); process.exitCode = 1; }
-  console.log(`${id.padEnd(5)} Fassung 4: ${a.s.padStart(6)} s ${String(a.dmg).padStart(4)} Schaden${a.won ? '' : ' (kein Sieg)'}  ·  Fassung 5: ${c.s.padStart(6)} s ${String(c.dmg).padStart(4)} Schaden${c.won ? '' : ' (kein Sieg)'}`);
+  console.log(`${id.padEnd(5)} Fassung 4: ${a.s.padStart(6)} s ${String(a.dmg).padStart(4)} Schaden${a.won ? '' : ' (kein Sieg)'}  ·  aktuell: ${c.s.padStart(6)} s ${String(c.dmg).padStart(4)} Schaden${c.won ? '' : ' (kein Sieg)'}`);
 }
