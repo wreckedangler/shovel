@@ -5,12 +5,14 @@ import { CONFIG } from './config.js';
 export const online = () => !!(CONFIG.supabaseUrl && CONFIG.supabaseKey);
 const headers = () => ({ apikey: CONFIG.supabaseKey, Authorization: `Bearer ${CONFIG.supabaseKey}`, 'Content-Type': 'application/json' });
 
+// Prüfstelle: spielt den Lauf auf dem Server nach. 200 = geprüft eingetragen, 400 = abgelehnt (bleibt draussen),
+// sonst (Versionswechsel, Netz, Ausfall) wird ungeprüft direkt eingetragen – Bestenlisten zeigen geprüfte Läufe zuerst.
 async function viaVerify(body) {
-  try { const r = await fetch(CONFIG.verifyUrl, { method: 'POST', headers: headers(), body: JSON.stringify(body) }); return r.ok; } catch { return false; }
+  try { const r = await fetch(CONFIG.verifyUrl, { method: 'POST', headers: headers(), body: JSON.stringify(body) }); return r.ok ? 'ok' : r.status === 400 ? 'nein' : 'weiter'; } catch { return 'weiter'; }
 }
 export async function uploadGhost({ level, name, frames, code }) {
   if (!online()) return false;
-  if (CONFIG.verifyUrl) return viaVerify({ kind: 'ghost', code, name, version: CONFIG.version });
+  if (CONFIG.verifyUrl) { const v = await viaVerify({ kind: 'ghost', code, name, version: CONFIG.version }); if (v !== 'weiter') return v === 'ok'; }
   try {
     const r = await fetch(`${CONFIG.supabaseUrl}/rest/v1/ghosts`, {
       method: 'POST', headers: { ...headers(), Prefer: 'return=minimal' },
@@ -23,7 +25,7 @@ export async function uploadGhost({ level, name, frames, code }) {
 export async function topGhosts(level, limit = 10) {
   if (!online()) return [];
   try {
-    const r = await fetch(`${CONFIG.supabaseUrl}/rest/v1/ghosts?level=eq.${encodeURIComponent(level)}&select=name,frames,code&order=frames.asc&limit=${limit}`, { headers: headers() });
+    const r = await fetch(`${CONFIG.supabaseUrl}/rest/v1/ghosts?level=eq.${encodeURIComponent(level)}&select=name,frames,code,verified&order=verified.desc.nullslast,frames.asc&limit=${limit}`, { headers: headers() });
     return r.ok ? await r.json() : [];
   } catch { return []; }
 }
@@ -32,7 +34,7 @@ export async function topGhosts(level, limit = 10) {
 // Ein Eintrag pro Lauf: Todesstelle (mit den letzten 3 Sekunden als Geist), optional eine Botschaft
 export async function uploadDailyRun(run) {
   if (!online()) return false;
-  if (CONFIG.verifyUrl) return viaVerify({ kind: 'daily', run: { ...run, tail: JSON.stringify(run.tail || []).slice(0, 4000), version: CONFIG.version } });
+  if (CONFIG.verifyUrl && run.replay) { const v = await viaVerify({ kind: 'daily', run: { ...run, tail: JSON.stringify(run.tail || []).slice(0, 4000), version: CONFIG.version } }); if (v !== 'weiter') return v === 'ok'; }
   try {
     const r = await fetch(`${CONFIG.supabaseUrl}/rest/v1/daily_runs`, { method: 'POST', headers: { ...headers(), Prefer: 'return=minimal' }, body: JSON.stringify({ ...run, tail: JSON.stringify(run.tail || []).slice(0, 4000), version: CONFIG.version }) });
     return r.ok;
