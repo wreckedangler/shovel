@@ -22,6 +22,7 @@ import { online, uploadGhost, topGhosts , uploadDailyRun, fetchDailyMarks, daily
 import { AI_LEVELS, AI_DEFAULT, AI_HINT, aiLevelOf } from './brain.js';
 import { startPresence, onOnline, onlineCount } from './presence.js';
 import * as S from './sprites.js';
+import { drawHero2 } from './hero2.js';
 import { initSkin, ic, logoImg, refreshLogo, serifImg } from './ui-skin.js';
 import { CHEATS, cheatByCode, activeCheats, playCheats } from './cheats.js';
 import { relicMods, SHARD_PRICE, CHESTS, RAR, grantItem } from './loot.js';
@@ -1153,6 +1154,33 @@ function stage(cv, w, h, draw) {
   const x = t.getContext('2d'), old = R.x, oldT = R.t; R.x = x; R.t = menuT; draw(x); R.x = old; R.t = oldT;
   const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(t, 0, 0, cv.width, cv.height);
 }
+// Inventarpuppe: der neue Held (hero2) gross, mit Randlicht, Leuchten, Atmen und aufsteigender Glut
+const dollCache = new Map();
+function dollFrame(cv, preview) {
+  const gear = preview ? preview.gear : lookOf(), tier = preview ? preview.tier : handTier(), weapon = preview ? preview.weapon : D.weapon;
+  const key = JSON.stringify([gear, tier, weapon]);
+  let img = dollCache.get(key);
+  if (!img) {
+    const P = S.heroParts(gear);
+    img = drawHero2(P, S.bladeColors(tier, weapon), 'stance', 1, '#0c0810', P.brust.pal.e || '#7ad0ff');
+    if (dollCache.size > 24) dollCache.clear();
+    dollCache.set(key, img);
+  }
+  const x = cv.getContext('2d'), W = cv.width, H = cv.height, k = Math.max(1, Math.floor(Math.min(W / img.width, H / img.height)));
+  const w = img.width * k, h = img.height * k, ox = Math.round((W - w) / 2), oy = H - h - Math.round(H * 0.02), bob = ((menuT >> 5) & 1) * k;
+  x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
+  x.fillStyle = '#00000099'; x.beginPath(); x.ellipse(W / 2, oy + h - 3 * k, w * 0.36, 2.2 * k, 0, 0, Math.PI * 2); x.fill();
+  for (let i = 0; i < 10; i++) {
+    const life = 90, t = (menuT * 0.7 + i * 37) % life, ex = ox + w * (0.15 + ((i * 53) % 70) / 100) + Math.sin((menuT + i * 40) / 20) * k;
+    x.globalAlpha = Math.max(0, 1 - t / life) * 0.85; x.fillStyle = i % 3 ? '#ffcf7a' : '#ff8a3a'; x.fillRect(Math.round(ex), Math.round(oy + h - 4 * k - t * k * 0.5), k, k);
+  }
+  x.globalAlpha = 1;
+  x.drawImage(img, 0, 0, img.width, img.height - 4, ox, oy + bob, w, h - 4 * k);
+  x.drawImage(img, 0, img.height - 4, img.width, 4, ox, oy + h - 4 * k, w, 4 * k);
+  x.save(); x.globalCompositeOperation = 'lighter'; x.imageSmoothingEnabled = true;
+  try { x.filter = 'blur(' + (2 * k) + 'px)'; } catch {}
+  x.globalAlpha = 0.85; x.drawImage(img.bloom, ox, oy + bob, w, h); x.restore();
+}
 const inventory = createInventory({
   D, save, show, esc, ic, sfx, isOpen, pieceLvl, weaponLvl, equipGear, drawPiece,
   back: () => lastMenu === 'title' ? 'title' : 'map',
@@ -1165,10 +1193,18 @@ const inventory = createInventory({
       if (!cv.isConnected || cv._gen !== gen) return;
       if (phase !== (menuT >> 3)) {
         phase = menuT >> 3;
-        stage(cv, W, H, () => {
+        if (doll) dollFrame(cv, preview);
+        else stage(cv, W, H, () => {
           const x = R.x;
           if (doll) {
             x.fillStyle = '#d4b46a22'; x.fillRect(8, 31, 24, 1); x.fillStyle = '#d4b46a10'; x.fillRect(4, 32, 32, 1);
+            x.fillStyle = '#00000088'; x.fillRect(12, 30, 16, 2); x.fillRect(14, 29, 12, 1);
+            // Glut steigt um den Helden auf
+            for (let k = 0; k < 9; k++) {
+              const life = 70, t = (menuT * 0.6 + k * 29) % life, ex = 7 + ((k * 53) % 26) + Math.round(Math.sin((menuT + k * 40) / 18)), ey = 31 - t * 0.42;
+              x.globalAlpha = Math.max(0, 1 - t / life) * 0.9; x.fillStyle = k % 3 ? '#ffcf7a' : '#ff8a3a'; x.fillRect(ex, Math.round(ey), 1, 1);
+            }
+            x.globalAlpha = 1;
           } else {
             x.drawImage(bg.sky, 0, 0, 72, 48);
             x.drawImage(bg.far, -78, 0); x.drawImage(bg.near, -218, 0);
