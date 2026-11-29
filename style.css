@@ -935,3 +935,8 @@ h3.sub::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(
   .bag-search input{min-height:32px}.bag-filters summary{min-height:38px}
   .bag-info{padding-top:8px!important}.bag-idesc{-webkit-line-clamp:1}.bag .bag-ibtns button{min-height:40px}
 }
+/* Unterreiter (Rüstungsteile) dürfen die Leiste nie verbreitern: seitlich wischbar, kompakt */
+.bag-layout,.bag-main,.bag-bar,.bag-sub,.bag-tools,.bag-grid{min-width:0;max-width:100%}
+.bag .bag-sub{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:4px}
+.bag .bag-sub .wtab{flex:none;min-height:32px;padding:0 10px;font-size:10px;letter-spacing:.12em}
+.bag-tabrow{min-width:0}.bag .bag-tabrow nav{min-width:0;overflow-x:auto;scrollbar-width:none}

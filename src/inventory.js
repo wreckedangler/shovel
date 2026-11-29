@@ -305,7 +305,7 @@ export function createInventory({
         ? ['', ...SLOT_IDS]
             .map(
               (k) =>
-                `<button class="wtab${state.slot === k ? ' on' : ''}" data-sub="${k}" aria-pressed="${state.slot === k}">${labels[k] || 'Alle Teile'}</button>`
+                `<button class="wtab${state.slot === k ? ' on' : ''}" data-sub="${k}" aria-pressed="${state.slot === k}">${short[k] || 'Alle'}</button>`
             )
             .join('')
         : '';
@@ -569,7 +569,7 @@ export function createInventory({
     if (b.dataset.page) {
       state.page += Number(b.dataset.page);
       list();
-      panel.querySelector('.bag-heading').scrollIntoView({ block: 'start' });
+      panel.querySelector('.bag-main')?.scrollTo?.({ top: 0 }); void ({ block: 'start' });
       panel.querySelector('.bag-card')?.focus({ preventScroll: true });
       return;
     }
@@ -606,7 +606,7 @@ export function createInventory({
     filters();
     list();
     if (b.dataset.slot && matchMedia('(max-width:720px)').matches)
-      panel.querySelector('.bag-heading').scrollIntoView({ block: 'start' });
+      panel.querySelector('.bag-main')?.scrollTo?.({ top: 0 }); void ({ block: 'start' });
   }
   return { open, refresh };
 }
