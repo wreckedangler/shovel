@@ -3,8 +3,6 @@ import { TIERS } from './gear.js';
 import { weaponById } from './weapons.js';
 import { ARMOR_ART, LEGS, SHOVEL_ART, WEAPON_ART, WEAPON_SHAPES, MATERIALS, HELM_BASES, HELM_DECO, TORSO_DECO, CAPES, LEG_STYLES } from './heroart.js';
 import { SLOT_IDS, pieceOf, loadoutKey } from './armor.js';
-import { drawHero2 } from './hero2.js';
-export const HERO2 = true, HERO2_SCALE = 0.64, HERO2_POSES = ['stand', 'run1', 'run2', 'pass', 'air', 'fall', 'atk', 'pogo'];
 
 const cache = new Map();
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -46,14 +44,14 @@ function partOf(slot, v) {
   const pc = pieceOf(slot, v), it = pc.item;
   if (!it) {
     const a = ARMOR_ART[pc.tier];
-    return { pal: { k: K, ...a.pal }, helm: a.helm, torso: a.torso, cape: a.cape, leg: LEG_STYLES.glatt, fx: a.fx ? [[a.fx, null]] : [], scarf: a.scarf || [a.pal.c, a.pal.C], tier: pc.tier, rar: -1, look: null };
+    return { pal: { k: K, ...a.pal }, helm: a.helm, torso: a.torso, cape: a.cape, leg: LEG_STYLES.glatt, fx: a.fx ? [[a.fx, null]] : [], scarf: a.scarf || [a.pal.c, a.pal.C], tier: pc.tier, rar: -1 };
   }
   const L = it.look, m = MATERIALS[L.m] || MATERIALS.obsidian, pal = { k: K, ...m };
   const deco = (L.d || []).flatMap(d => (slot === 'helm' ? HELM_DECO : TORSO_DECO)[d] || []);
   const fx = (L.f || []).slice();
   if (it.rar === 3 && !fx.some(f => f[0] === 'aura')) fx.push(['aura', m.e]);
   return {
-    pal, rar: it.rar, tier: pc.tier, fx, look: L,
+    pal, rar: it.rar, tier: pc.tier, fx,
     helm: slot === 'helm' ? [...(typeof L.b === 'number' ? ARMOR_ART[L.b].helm : HELM_BASES[L.b] || HELM_BASES.kapuze), ...deco] : [],
     torso: slot === 'brust' ? [...ARMOR_ART[typeof L.b === 'number' ? L.b : 0].torso, ...deco] : [],
     cape: slot === 'umhang' ? CAPES[L.b] || CAPES.kurz : [],
@@ -62,31 +60,6 @@ function partOf(slot, v) {
   };
 }
 const HIP = [[18, 5, 'kkxxxxxxkk'], [19, 5, 'kAAhAAhAAk']], CLASP = [[13, 5, 'kcck'], [14, 6, 'kxk']];
-// Plastische Schattierung für Heldenbilder: Licht kommt von oben links. Kanten zur Kontur oben/links
-// bekommen ein Glanzlicht, Kanten unten/rechts einen Schatten, Flächen darunter leichte Tiefe.
-// Leuchtender Umriss: Silhouette um 1 Pixel geweitet, in einer Farbe (für die Aura hinter dem Helden)
-function halo(c, col) {
-  const w = c.width + 2, h = c.height + 2, o = mk(w, h), x = o.getContext('2d');
-  const t = tint(c, col);
-  for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) x.drawImage(t, dx, dy);
-  x.globalCompositeOperation = 'destination-out'; x.drawImage(c, 1, 1); x.globalCompositeOperation = 'source-over';
-  return o;
-}
-function sculpt(c) {
-  const w = c.width, h = c.height, x = c.getContext('2d'), img = x.getImageData(0, 0, w, h), src = new Uint8ClampedArray(img.data), d = img.data;
-  const at = (i, j) => (i < 0 || j < 0 || i >= w || j >= h ? -1 : (j * w + i) * 4);
-  const edge = (i, j) => { const o = at(i, j); if (o < 0 || src[o + 3] < 128) return true; return src[o] < 40 && src[o + 1] < 30 && src[o + 2] < 45; };
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const o = at(i, j); if (src[o + 3] < 128 || edge(i, j)) continue;
-    const lit = edge(i, j - 1) || edge(i - 1, j), dark = edge(i, j + 1) || edge(i + 1, j);
-    let k = 0;
-    if (lit && !dark) k = 0.3; else if (dark && !lit) k = -0.26; else if (edge(i + 1, j + 1) && !lit) k = -0.14;
-    if (k > 0) for (let q = 0; q < 3; q++) d[o + q] = src[o + q] + (255 - src[o + q]) * k;
-    else if (k < 0) for (let q = 0; q < 3; q++) d[o + q] = src[o + q] * (1 + k) + (q === 2 ? 10 : 0);
-  }
-  x.putImageData(img, 0, 0);
-  return c;
-}
 function composeFrame(P, legs, only) {
   const c = mk(20, 24), x = c.getContext('2d');
   const on = s => !only || only === s;
@@ -96,23 +69,8 @@ function composeFrame(P, legs, only) {
   if (on('hose') && P.hose.rar >= 0) paint(x, HIP, P.hose.pal);
   if (on('umhang')) { paint(x, P.umhang.cape, P.umhang.pal); if (P.umhang.rar >= 0) paint(x, CLASP, P.umhang.pal); }
   if (on('helm')) paint(x, P.helm.helm, P.helm.pal);
-  return only ? c : sculpt(c);
+  return c;
 }
-export function heroParts(armor) { return parts(armor); }
-// Farben der gehaltenen Schaufel/Waffe für den neuen Helden (hero2.js)
-export function bladeColors(tier, weapon) {
-  const wp = weapon && weaponById(weapon);
-  // die echte Pixelwaffe (waagrecht, Griff links), damit jede Waffe ihre eigene Form behält
-  const img = wp ? bladeSet(weaponRows(wp), weaponPal(wp)).shH[0] : bladeSet(SHOVEL_ART[tier].rows, SHOVEL_ART[tier].pal).shH[0];
-  const base = bladeColorsRaw(tier, weapon, wp);
-  return { ...base, img, k: 1.75 };
-}
-function bladeColorsRaw(tier, weapon, wp) {
-  if (wp) { const q = weaponPal(wp); return { h: q.h, H: mixHex(q.h, '#ffffff', 0.25), s: q.s, S: q.S, g: wp.light, glow: wp.light }; }
-  const q = (SHOVEL_ART[tier] || SHOVEL_ART[0]).pal;
-  return { h: q.h, H: q.H || q.h, s: q.s, S: q.S || q.w || q.s, g: q.x || '#d4b46a', glow: tier >= 7 ? (q.g || q.w || '#ffd27a') : null };
-}
-const mixHex = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 function parts(armor) {
   const P = {};
   for (const s of SLOT_IDS) P[s] = partOf(s, typeof armor === 'number' ? armor : armor[s]);
@@ -141,22 +99,6 @@ export function hero(armor, shovel, weapon = null) {
     const wp = weapon && weaponById(weapon);
     Object.assign(out, wp ? bladeSet(weaponRows(wp), weaponPal(wp)) : bladeSet(SHOVEL_ART[shovel].rows, SHOVEL_ART[shovel].pal));
     out.white = {}; for (const k in LEGS) out.white[k] = [tint(out[k][0], '#ffffff'), tint(out[k][1], '#ffffff')];
-    if (HERO2) {
-      // Neuer Held (hero2): eigene Bilder je Bewegung in Spielgrösse; Waffe zeichnet der Renderer wie bisher dazu
-      const rim = P.brust.pal.e || '#7ad0ff';
-      const held = bladeColors(shovel, weapon);
-      for (const k of HERO2_POSES) { const r = drawHero2(P, held, k, HERO2_SCALE, K, rim); out[k] = [r, flipX(r)]; out.white[k] = [tint(r, '#ffffff'), tint(out[k][1], '#ffffff')]; }
-      const r0 = out.stand[0], d = r0.getContext('2d').getImageData(0, 0, r0.width, r0.height).data;
-      let fy = r0.height - 1; while (fy > 0 && ![...Array(r0.width).keys()].some((x) => d[(fy * r0.width + x) * 4 + 3])) fy--;
-      const cx = Math.round(20.4 * HERO2_SCALE);
-      out.off = [[5 - cx, 14 - fy - 1], [5 - (r0.width - cx), 14 - fy - 1]];
-      out.scarf = null; out.held = true;
-      out.fxs = fxs.filter((f) => !['eyes', 'visor', 'rune', 'shine'].includes(f[0])); out.fx = out.fxs.length ? out.fxs[0][0] : null;
-    }
-    // Aura: ab epischer Ausrüstung (oder höchster Grundstufe) leuchtet die Kontur in der Farbe des seltensten Teils
-    const top = Math.max(...SLOT_IDS.map((sl) => P[sl].rar)), AURA = ['', '', '#b070ff', '#ffc040', '#ff6ad8', '#ffe8a0', '#ff4a4a'];
-    const col = top >= 2 ? AURA[top] : br.tier >= 9 ? '#ffd890' : null;
-    if (col) { out.aura = {}; for (const k in LEGS) out.aura[k] = [halo(out[k][0], col), halo(out[k][1], col)]; }
     return out;
   });
 }
@@ -174,8 +116,7 @@ export function pieceIcon(slot, v) {
 export function ghostHero() {
   return memo('ghost', () => {
     const h = hero(0, 0), o = {};
-    for (const k of ['stand', 'run1', 'run2', 'pass', 'air', 'fall', 'atk', 'pogo', 'shH', 'shD', 'shU']) if (h[k]) o[k] = [tint(h[k][0], '#8fe8ff'), tint(h[k][1], '#8fe8ff')];
-    o.off = h.off; o.held = h.held;
+    for (const k of ['stand', 'run1', 'run2', 'air', 'shH', 'shD', 'shU']) o[k] = [tint(h[k][0], '#8fe8ff'), tint(h[k][1], '#8fe8ff')];
     return o;
   });
 }

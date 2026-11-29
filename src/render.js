@@ -560,22 +560,15 @@ export class Renderer {
     let legs = 'stand', bob = 0;
     if (pose === 1) { const ph = (anim >> 2) & 3; legs = ['run1', 'pass', 'run2', 'pass'][ph]; bob = ph & 1 ? -1 : 0; }
     else if (pose === 2 || pose === 4) legs = vy > 1.5 ? 'fall' : 'air';
-    if (hs.off) { if (pose === 3 && hs.atk) legs = 'atk'; else if (pose === 4 && hs.pogo) legs = 'pogo'; }
     else if (pose === 0) bob = ((this.t + px) >> 5) & 1 ? 0 : 1;
     const Y = Y0;
     const U = hs.shU[i], H = hs.shH[i], Dn = hs.shD[i];
     const gripOffset = (H.height - 7) >> 1;
     if (hs.scarf && !white) this.scarf(hs, X, Y + bob, face, pose, vx, vy);
     if (hs.fxs && !white) for (const f of hs.fxs) this.fx(f[0], X, Y, face, false, f[1]); else if (hs.fx && !white) this.fx(hs.fx, X, Y, face, false);
-    if (pose <= 2 && !hs.held) x.drawImage(U, (face > 0 ? X - 5 : X + 8) - gripOffset, Y + 7 - U.height + bob);
-    const body = ((white || hs)[legs] || hs[legs])[i];
-    if (hs.off) {
-      // Neuer Held: grösseres Bild mit eigenem Versatz, Füsse auf der Unterkante der Kollisionsbox
-      const o = hs.off[i], bw = body.width, bh = body.height, bx = X + o[0], by = Y + o[1], fr = Math.round(bh * 0.16);
-      if (land > 0) { const q = Math.min(3, land); x.drawImage(body, bx - q, by + q, bw + q * 2, bh - q); }
-      else if (bob) { x.drawImage(body, 0, bh - fr, bw, fr, bx, by + bh - fr, bw, fr); x.drawImage(body, 0, 0, bw, bh - fr + 1, bx, by + bob, bw, bh - fr + 1); }
-      else x.drawImage(body, bx, by);
-    } else if (land > 0) { const q = Math.min(3, land); x.drawImage(body, X - 5 - q, Y - 10 + q, 20 + q * 2, 24 - q); }
+    if (pose <= 2) x.drawImage(U, (face > 0 ? X - 5 : X + 8) - gripOffset, Y + 7 - U.height + bob);
+    const body = (white || hs)[legs][i];
+    if (land > 0) { const q = Math.min(3, land); x.drawImage(body, X - 5 - q, Y - 10 + q, 20 + q * 2, 24 - q); }
     else if (bob) {
       // Oberkörper wippt, Füsse bleiben am Boden
       x.drawImage(body, 0, 20, 20, 4, X - 5, Y + 10, 20, 4);

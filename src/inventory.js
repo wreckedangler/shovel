@@ -228,7 +228,7 @@ export function createInventory({
       worn = Object.fromEntries(rows.filter((i) => i.worn && ['hand', 'armor'].includes(i.g)).map((i) => [i.slot, i]));
     const col = (ids) => ids.map((k) => (worn[k] ? slotBtn(worn[k]) : '')).join('');
     return `<div class="bag-doll"><div class="bag-dcol">${col(['helm', 'brust', 'hose'])}</div>
-    <div class="bag-dstage"><canvas id="bag-hero" width="176" height="232" aria-label="Dein ausgerüsteter Held"></canvas></div>
+    <div class="bag-dstage"><canvas id="bag-hero" width="200" height="180" aria-label="Dein ausgerüsteter Held"></canvas></div>
     <div class="bag-dcol">${col(['hand', 'umhang'])}<button class="acard bag-dslot bag-dstats" data-stats aria-label="Werte und Materialien"><span class="bag-dicon"><span class="bag-heart">♥</span><b>${a.hp}</b></span><small>Werte</small></button></div></div>
     <p class="bag-vitals">${esc(a.set ? SETS[a.set].name : 'Kein Set aktiv')}</p>
     <div class="bag-values" hidden><small class="bag-vh">Werte</small>${dl(stats(a).map(([n, v, u]) => [n, v + (u || '')]))}
