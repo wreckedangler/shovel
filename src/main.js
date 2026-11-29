@@ -18,7 +18,7 @@ async function decodeGhost(code) {
   return decodeGhostOld(code);
 }
 import { save } from './save.js';
-import { online, uploadGhost, topGhosts , uploadDailyRun, fetchDailyMarks, dailyBetter , cloudSave, cloudLoad, uploadDeaths } from './online.js';
+import { online, uploadGhost, topGhosts , uploadDailyRun, fetchDailyMarks, dailyBetter , cloudSave, cloudLoad, uploadDeaths, uploadRuns } from './online.js';
 import { AI_LEVELS, AI_DEFAULT, AI_HINT, aiLevelOf } from './brain.js';
 import { startPresence, onOnline, onlineCount } from './presence.js';
 import * as S from './sprites.js';
@@ -308,7 +308,21 @@ function arenaLeave(res, quit) {
 }
 
 /* ---------- Spielen ---------- */
+// Spieldaten: ein Eintrag je Levelversuch (Sieg, Abbruch). Wartet offline in D.teleQ und geht beim nächsten Mal mit.
+function teleRun(outcome) {
+  const g = game;
+  if (!g || g._teleSent || D.tele === false || g.level.arena || g.level.trial || g.frame < 120) return;
+  g._teleSent = true;
+  const t = g.tele, b = g.boss;
+  const row = { device: D.device || null, version: CONFIG.version, level: g.level.id, map_rev: g.level.rev || 1, enemy_rev: g.enemyRevision, ai: g.aiLevel,
+    gear: { hp: g.p.maxhp, ...Object.fromEntries(Object.entries(g.gear).map(([k, v]) => [k, typeof v === 'object' ? null : v])) },
+    outcome, frames: g.frame, deaths: g.deaths, hurts: t.hurts, death_pts: t.deaths.slice(-80), hurt_pts: t.hurtPts.slice(-80),
+    boss: b && b.maxhp ? { type: b.type || b.design?.id, hpPct: Math.round(100 * Math.max(0, b.hp) / b.maxhp), dead: !!b.dead } : null };
+  D.teleQ = [...(D.teleQ || []), row].slice(-40); save.write();
+  if (online()) uploadRuns(D.teleQ).then((ok) => { if (ok) { D.teleQ = []; save.write(); } });
+}
 async function startLevel(id, ghostCodes = []) {
+  teleRun('quit');
   match = null;
   level = levelById(id); curCodes = ghostCodes;
   if (level.trial && !trialOpen(id,D)) return armory('Diese Prüfung ist noch versiegelt.');
@@ -371,6 +385,7 @@ function keeperQuestion(msg=''){
 function resume() { setMuffle(false); hideUI(); clearInput(); mode = 'play'; touchEl.hidden = !isTouch; pauseBtn.hidden = false; }
 
 async function finish() {
+  teleRun('win');
   cloudBackup(false);
   if (level.trial) {
     if (runHasGameplayCheats()) return armory('Prüfungen mit aktiven Spielcheats vergeben keine Belohnung.');
@@ -1049,6 +1064,7 @@ function splash() {
 function hideUI() { ui.hidden = true; ui.innerHTML = ''; }
 
 function title() {
+  teleRun('quit');
   stopAmbience(); setIntensity(0); setMuffle(false); setSpace('open'); mode = 'menu'; game = null; match = null; liveDuel = null; liveLeave(); touchEl.hidden = true; pauseBtn.hidden = true; lastMenu = 'title';
   playMusic(THEMES.karte.music);
   tsAbandoned(); announceUnlocks();
@@ -1091,6 +1107,7 @@ function installTip() {
   return `<p class="tip">${ios ? 'Tipp: Teilen → „Zum Home-Bildschirm“ für Vollbild ohne Browserleisten.' : 'Tipp: Menü ⋮ → „App installieren“ für Vollbild und Offline-Spielen.'}</p>`;
 }
 function map(sel, wi) {
+  teleRun('quit');
   stopAmbience(); setIntensity(0); setMuffle(false); setSpace('open'); mode = 'menu'; game = null; match = null; touchEl.hidden = true; pauseBtn.hidden = true; lastMenu = 'map';
   playMusic(THEMES.karte.music);
   if (wi != null) curWorld = wi;
@@ -1228,6 +1245,7 @@ function options(msg = '') {
       ${orow('data-a="a11y" data-id="flash"', 'Blitze', A.flash ? 'An' : 'Aus', !A.flash)}
       ${orow('data-a="a11y" data-id="uiScale"', 'Schrift', A.uiScale > 1 ? 'Gross' : 'Normal')}
       ${isTouch ? orow('data-a="a11y" data-id="swapAB"', 'Tasten A/B', A.swapAB ? 'Getauscht' : 'Normal', A.swapAB) : ''}
+      ${orow('data-a="telemetry"', 'Spieldaten teilen', D.tele === false ? 'Aus' : 'An', D.tele !== false)}
       ${orow('data-a="autopogo"', 'Schaufel-Sprung', D.autoPogo !== false ? 'B im Fallen' : 'Nur ▼ halten', D.autoPogo !== false)}
     </div>
     <h3 class="sub">Test</h3>
@@ -1373,6 +1391,7 @@ ui.addEventListener('click', async e => {
     case 'stick': D.stick = !D.stick; save.write(); applyControls(); b.outerHTML = toggles().match(/<button class="orow[^"]*" data-a="stick".*?<\/button>/s)[0]; return;
     case 'vibrate': D.vibrate = !D.vibrate; save.write(); haptic('hit'); b.outerHTML = toggles().match(/<button class="orow[^"]*" data-a="vibrate".*?<\/button>/s)[0]; return;
     case 'aistrength': D.ai = (aiLevelOf(D.ai) + 1) % AI_LEVELS.length; save.write(); return options('KI-Stärke: ' + AI_LEVELS[D.ai]);
+    case 'telemetry': D.tele = D.tele === false; save.write(); return options(D.tele ? 'Danke! Anonyme Spieldaten (Tode, Treffer, Zeiten je Level) helfen, das Spiel fair und hart zu machen.' : 'Es werden keine Spieldaten mehr gesendet.');
     case 'autopogo': D.autoPogo = D.autoPogo === false; save.write(); return options(D.autoPogo ? 'B im Fallen löst den Schaufel-Sprung aus. ▼ halten geht weiterhin.' : 'Schaufel-Sprung nur noch mit ▼ halten.');
     case 'quality': D.quality = { auto: 'hoch', hoch: 'niedrig', niedrig: 'auto' }[D.quality] || 'auto'; save.write(); applyA11y(); return options();
     case 'a11y': { const A = D.a11y;

@@ -2,7 +2,7 @@
 const KEY = 'schaufelheld-v1', BACKUP = 'schaufelheld-v1-backup';
 export const SAVE_VERSION = 4;
 const DEF = {
-  saveVersion: SAVE_VERSION, device: '', lastBackup: 0, playDays: 0, quality: 'auto', a11y: { symbols: false, shake: 1, flash: true, uiScale: 1, swapAB: false, lefty: false }, deathMap: {},
+  saveVersion: SAVE_VERSION, device: '', lastBackup: 0, playDays: 0, quality: 'auto', a11y: { symbols: false, shake: 1, flash: true, uiScale: 1, swapAB: false, lefty: false }, deathMap: {}, teleQ: [], tele: true,
   gems: 0, earned: 0, shovel: 0, gearUnlocked: { shovel: 0 }, unlocked: 1,
   // Rüstung in vier Teilen: geschmiedete Stufe je Platz, angelegtes Teil (Stufe oder ID eines einzigartigen Stücks), gefundene Stücke
   helm: 0, brust: 0, umhang: 0, hose: 0, equip: { helm: 0, brust: 0, umhang: 0, hose: 0 }, pieces: {},

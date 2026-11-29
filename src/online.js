@@ -73,6 +73,12 @@ export async function uploadDeaths(map) {
   try { const r = await fetch(`${CONFIG.supabaseUrl}/rest/v1/deaths_anon`, { method: 'POST', headers: { ...headers(), Prefer: 'return=minimal' }, body: JSON.stringify(rows) }); return r.ok; } catch { return false; }
 }
 
+/* ---------- Spieldaten je Levelversuch (anonym) ---------- */
+export async function uploadRuns(rows) {
+  if (!online() || !rows.length) return false;
+  try { const r = await fetch(`${CONFIG.supabaseUrl}/rest/v1/level_runs`, { method: 'POST', headers: { ...headers(), Prefer: 'return=minimal' }, body: JSON.stringify(rows) }); return r.ok; } catch { return false; }
+}
+
 /* ---------- Schatten-Arena ---------- */
 const rpc = (fn, body) => fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/${fn}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
 // Eigenen Schatten hochladen; liefert die öffentliche Nummer des Schattens

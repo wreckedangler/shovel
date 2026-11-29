@@ -141,7 +141,7 @@ export class Game {
     this.secretTotal = 0; this.secretsFound = 0; this.coins = []; this.crumbles = new Map();
     this.rush = 0; this.rushT = 0; this.idle = 0; this.flagBonus = false; this.exit = null;
     this.done = false; this.shake = 0; this.sign = null; this.boss = null;
-    this.rec = [];
+    this.rec = []; this.tele = { deaths: [], hurtPts: [], hurts: 0, last: null };
     const signs = [];
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
       const c = this.tiles[y][x];
@@ -335,6 +335,15 @@ export class Game {
       this.num(cx(e), e.y - 10, 'KONTER', '#ff7a5a');
       if (near) { this.hurtPlayer(2, d); p.vx = d * 4.6; p.vy = -4.2; p.onGround = false; }
     }
+  }
+  teleCause(spike) {
+    const p = this.p; let best = null, bd = 40;
+    for (const e of this.ents) {
+      if (e.dead || e.hidden || !(e.foe || ['eproj', 'saw', 'icicle', 'cog', 'rock', 'crusher', 'flame', 'pendel'].includes(e.type))) continue;
+      const d = fdist(cx(e) - cx(p), e.y + e.h / 2 - (p.y + p.h / 2)); if (d < bd) { bd = d; best = e; }
+    }
+    if (best) return (best === this.boss ? 'boss:' : best.isChief ? 'chef:' : best.elite ? 'elite:' : '') + (best.type === 'eproj' ? 'geschoss' : best.type);
+    return spike ? 'stacheln' : 'sonstiges';
   }
   // Fassung 6: Phasen. Ab halben Leben wird der Boss schneller und ruft Verstärkung, ab einem Viertel rast er.
   bossPhase(e) {
@@ -803,6 +812,8 @@ export class Game {
       return;
     }
     if (dmg <= 0) return;
+    // Spieldaten: Ort und Ursache des Treffers (nächster Gegner, Falle oder Geschoss)
+    { const c = this.teleCause(spike); this.tele.last = c; this.tele.hurts++; if (this.tele.hurtPts.length < 120) this.tele.hurtPts.push([Math.round(cx(p) / T), Math.round((p.y + p.h) / T), this.frame, dmg, c]); }
     this.quenchEmber();
     p.hp -= dmg + (this.af.glass ? 1 : 0); this.hurtCount++; this.bossHurt++; if (!this.rushT) this.rush = Math.max(0, this.rush - 45);
     p.inv = Math.round((this.ar.inv || 50) * (this.hard ? this.hard.inv : 1)); this.freeze = Math.max(this.freeze, 4); this.chain = 0; p.hurt = Math.round(14 * this.ar.kb) + 4;
@@ -856,6 +867,7 @@ export class Game {
       return;
     }
     p.dead = 70; p.hp = 0; this.chain = 0; this.deaths++;
+    this.tele.deaths.push([Math.round(cx(p) / T), Math.round((p.y + p.h) / T), this.frame, fell === true ? 'sturz' : this.tele.last, this.boss && !this.boss.dead && this.boss.maxhp ? Math.round(100 * this.boss.hp / this.boss.maxhp) : null]);
     if (this.qual && --this.qualLives <= 0) {
       this.qualLives = 4; this.check = { ...this.spawn };
       for (const o of this.ents) if (o.type === 'lantern') o.lit = false;
