@@ -93,6 +93,14 @@ function pixelate(pen, scale, K, rim) {
 // Gelenke je Haltung; die Waffe gehört nur zur Kampfhaltung (im Spiel zeichnet sie der Renderer selbst)
 export const POSES = {
   stance: { lean: 0, hipB: [17, 31], kneeB: [12.6, 37.6], ankB: [9.6, 44.6], hipF: [22.6, 31.6], kneeF: [27, 37.4], ankF: [26.6, 44.4], shB: [14, 19], elB: [16, 25], haB: [23, 23.4], shF: [25, 19], elF: [30, 24], haF: [28.4, 28.6], head: [20, 11], weapon: [[19, 19], [42, 42.4]], cape: 1 },
+  stand: { hipB: [18, 31], kneeB: [16.4, 37.6], ankB: [15.4, 44.6], hipF: [22, 31.6], kneeF: [24, 37.8], ankF: [24, 44.4], shB: [14, 19], elB: [13.4, 25], haB: [14.4, 30.4], shF: [25, 19], elF: [26.8, 25], haF: [26.4, 30.4], head: [20, 11] },
+  run1: { hipB: [17, 31], kneeB: [13.4, 36.6], ankB: [9.6, 42], hipF: [22, 31], kneeF: [27, 35.6], ankF: [28.6, 43], shB: [14, 19], elB: [17.4, 24.4], haB: [21.4, 27], shF: [25, 19], elF: [22.6, 24.6], haF: [20.4, 29], head: [20, 11] },
+  pass: { hipB: [18, 31], kneeB: [20.4, 36], ankB: [17.6, 40.6], hipF: [21.6, 31.4], kneeF: [23, 37.6], ankF: [21.6, 44.4], shB: [14, 19], elB: [14.6, 25], haB: [16.4, 30], shF: [25, 19], elF: [25.4, 25], haF: [24.6, 30.4], head: [20, 11] },
+  run2: { hipB: [17, 31], kneeB: [21, 36], ankB: [23.4, 43], hipF: [22, 31], kneeF: [18.6, 37], ankF: [14.6, 42.4], shB: [14, 19], elB: [11, 24], haB: [8.6, 28.4], shF: [25, 19], elF: [29.6, 23.4], haF: [32, 27.6], head: [20, 11] },
+  air: { hipB: [17, 31], kneeB: [14.4, 35.6], ankB: [15.6, 41], hipF: [22, 31], kneeF: [27, 34.6], ankF: [25.4, 40.4], shB: [14, 19], elB: [11.4, 23], haB: [9.4, 18.6], shF: [25, 19], elF: [29.4, 22], haF: [31.4, 18.4], head: [20, 11] },
+  fall: { hipB: [17.6, 31], kneeB: [15.6, 37.4], ankB: [14.4, 44], hipF: [22, 31.4], kneeF: [23.6, 37.6], ankF: [24.4, 44.4], shB: [14, 19], elB: [10.6, 21], haB: [8.4, 15.6], shF: [25, 19], elF: [29.6, 20], haF: [32.4, 15], head: [20, 11] },
+  atk: { carry: false, hipB: [17, 31], kneeB: [12.6, 37.6], ankB: [9.6, 44.6], hipF: [22.6, 31.6], kneeF: [27, 37.4], ankF: [26.6, 44.4], shB: [14, 19], elB: [19, 23], haB: [24.6, 22.6], shF: [25, 19], elF: [30, 20], haF: [34.4, 20.6], head: [20, 11] },
+  pogo: { carry: false, hipB: [17, 31], kneeB: [14.6, 36], ankB: [15.4, 41.4], hipF: [22, 31], kneeF: [26, 35.6], ankF: [25, 41], shB: [14, 19], elB: [16, 25], haB: [20.6, 30], shF: [25, 19], elF: [26.6, 25.6], haF: [23.6, 32], head: [20, 11] },
 };
 
 /* ---------- Bausteine ---------- */
@@ -222,8 +230,8 @@ function hem(x0, x1, y, kind, up = 1) {
   }
   return dir > 0 ? pts : pts;
 }
-function skirtBack(p, c, kind) {
-  const S = SKIRTS[kind] || SKIRTS.leder, [len, h] = S.back, col = S.glass ? c.C : c.C;
+function skirtBack(p, c, kind, still) {
+  const S = SKIRTS[kind] || SKIRTS.leder, len = still ? S.back[0] : Math.min(S.back[0], 42), h = S.back[1], col = c.C;
   p.poly([[14.6, 27], ...bez([10, 31], [6, 37], [5, len]), ...hem(5, 15.6, len, h), [15.6, len - 2], ...bez([15.6, 36], [17, 31], [18, 28])], col);
   p.ln(bez([13, 30], [9, 36], [7.6, len - 1]), mixc(col, '#000000', 0.3), 0.6, false);
   if (S.sash) for (const dx of [0, 2.4]) p.ln(bez([15 + dx, 28], [9 + dx, 36], [4 + dx, len + 2]), c.y, 1, false);
@@ -246,15 +254,16 @@ function tasset(p, c, type, x, y, w, k, first) {
       p.ln([[x - w + 0.4, y + 2], [x + w + 0.2, y + 1.2]], k === 0 ? c.y : c.hl, 0.5, false); p.ell(x - w + 1.2, y + 0.4, 0.4, 0.4, c.y, false);
   }
 }
-function skirtFront(p, c, kind) {
+function skirtFront(p, c, kind, J, still) {
   const S = SKIRTS[kind] || SKIRTS.leder, [type, n] = S.tas;
   // Beintaschen über dem vorderen Oberschenkel
   const t0 = [23.4, 28.6], t1 = [27.6, 34.2];
   for (let k = n - 1; k >= 0; k--) { const u = n > 1 ? k / n : 0; tasset(p, c, type, t0[0] + (t1[0] - t0[0]) * u, t0[1] + (t1[1] - t0[1]) * u, 4.4 - k * 0.3, k, k === n - 1); }
   // Vordertuch (beim Schmied eine breite Lederschürze)
-  const [len, wid, hk] = S.front, cl = S.apron ? c.m : S.glass ? c.C : c.c, l = 19.8 - wid / 2, r = 19.8 + wid / 2;
+  const len = still ? S.front[0] : Math.min(S.front[0], 41), wid = S.front[1], hk = S.front[2], cl = S.apron ? c.m : S.glass ? c.C : c.c, l = 19.8 - wid / 2, r = 19.8 + wid / 2;
+  const sw = still ? 0 : ((J.kneeF[0] + J.kneeB[0]) / 2 - 19.8) * 0.6;
   if (S.chain) for (let y = 29; y < 37; y += 1.1) p.ln([[13.6, y], [26.4, y - 0.4]], (y * 10) % 2 < 1 ? c.u : c.m, 0.9, y === 29);
-  p.poly([[l + 0.6, 30.2], [r - 0.4, 29.8], ...bez([r + 0.6, 35], [r, 40], [r - 0.6, len - 2]), ...hem(r - 0.6, l - 0.2, len - 2, hk), ...bez([l - 0.6, 40], [l - 0.4, 35], [l + 0.6, 30.2])], cl);
+  p.poly([[l + 0.6, 30.2], [r - 0.4, 29.8], ...bez([r + 0.6 + sw * 0.4, 35], [r + sw, 40], [r - 0.6 + sw, len - 2]), ...hem(r - 0.6 + sw, l - 0.2 + sw, len - 2, hk), ...bez([l - 0.6 + sw, 40], [l - 0.4 + sw * 0.4, 35], [l + 0.6, 30.2])], cl);
   p.ln(hem(l, r - 0.8, len - 3, hk === 'spitz' ? 'spitz' : 'gerade'), S.glowEdge ? p.glowc(c.y) : c.y, 0.7, false);
   p.ln([[l + 0.8, 31.6], [l + 0.4, len - 4]], mixc(cl, '#000000', 0.32), 0.6, false);
   if (S.glass) for (let i = 0; i < 3; i++) p.ell(19.8, 33 + i * 3.4, 1.4, 1.4, p.glowc(i % 2 ? c.x : c.e), false);
@@ -420,14 +429,17 @@ export function drawHero2(parts, blade, poseName = 'stance', scale = 1, K = '#14
   const legStyle = L.look ? L.look.s || 'glatt' : L.tier >= 8 ? 'schienen' : 'glatt';
   cape(p, cu, capeKind, J);
   const skirt = skirtKindOf(L);
-  skirtBack(p, cl, skirt);
+  // Bewegungsbilder: Waffe auf dem Rücken (wie in Monster Hunter), Klinge ragt hinter der Schulter hoch
+  if (!J.weapon && J.carry !== false && blade && blade.img) { const k = Math.max(1.3, Math.min(1.8, 26 / blade.img.width)); p.image(blade.img, [24, 32], [4.6, 3.4], k); }
+  const still = poseName === 'stance' || poseName === 'stand';
+  skirtBack(p, cl, skirt, still);
   const front = legs(p, cl, legStyle, J);
   pauldron(p, cb, tierTorso, look(B).d || [], false);
   p.limb(J.shB, J.elB, 4, cb.u); p.limb(J.elB, J.haB, 3.6, cb.u);
   torso(p, cb, tierTorso, look(B).d || []);
   hips(p, cl, legStyle);
   front();
-  skirtFront(p, cl, skirt);
+  skirtFront(p, cl, skirt, J, still);
   if (J.weapon) {
     if (blade && blade.img) p.image(blade.img, J.weapon[0], J.weapon[1], Math.max(1.5, Math.min(2.1, 30 / blade.img.width)));
     else shovel(p, J.weapon[0], J.weapon[1], blade);

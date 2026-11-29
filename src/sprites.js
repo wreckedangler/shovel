@@ -3,6 +3,8 @@ import { TIERS } from './gear.js';
 import { weaponById } from './weapons.js';
 import { ARMOR_ART, LEGS, SHOVEL_ART, WEAPON_ART, WEAPON_SHAPES, MATERIALS, HELM_BASES, HELM_DECO, TORSO_DECO, CAPES, LEG_STYLES } from './heroart.js';
 import { SLOT_IDS, pieceOf, loadoutKey } from './armor.js';
+import { drawHero2 } from './hero2.js';
+export const HERO2 = true, HERO2_SCALE = 0.64, HERO2_POSES = ['stand', 'run1', 'run2', 'pass', 'air', 'fall', 'atk', 'pogo'];
 
 const cache = new Map();
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -139,6 +141,18 @@ export function hero(armor, shovel, weapon = null) {
     const wp = weapon && weaponById(weapon);
     Object.assign(out, wp ? bladeSet(weaponRows(wp), weaponPal(wp)) : bladeSet(SHOVEL_ART[shovel].rows, SHOVEL_ART[shovel].pal));
     out.white = {}; for (const k in LEGS) out.white[k] = [tint(out[k][0], '#ffffff'), tint(out[k][1], '#ffffff')];
+    if (HERO2) {
+      // Neuer Held (hero2): eigene Bilder je Bewegung in Spielgrösse; Waffe zeichnet der Renderer wie bisher dazu
+      const rim = P.brust.pal.e || '#7ad0ff';
+      const held = bladeColors(shovel, weapon);
+      for (const k of HERO2_POSES) { const r = drawHero2(P, held, k, HERO2_SCALE, K, rim); out[k] = [r, flipX(r)]; out.white[k] = [tint(r, '#ffffff'), tint(out[k][1], '#ffffff')]; }
+      const r0 = out.stand[0], d = r0.getContext('2d').getImageData(0, 0, r0.width, r0.height).data;
+      let fy = r0.height - 1; while (fy > 0 && ![...Array(r0.width).keys()].some((x) => d[(fy * r0.width + x) * 4 + 3])) fy--;
+      const cx = Math.round(20.4 * HERO2_SCALE);
+      out.off = [[5 - cx, 14 - fy - 1], [5 - (r0.width - cx), 14 - fy - 1]];
+      out.scarf = null; out.held = true;
+      out.fxs = fxs.filter((f) => !['eyes', 'visor', 'rune', 'shine'].includes(f[0])); out.fx = out.fxs.length ? out.fxs[0][0] : null;
+    }
     // Aura: ab epischer Ausrüstung (oder höchster Grundstufe) leuchtet die Kontur in der Farbe des seltensten Teils
     const top = Math.max(...SLOT_IDS.map((sl) => P[sl].rar)), AURA = ['', '', '#b070ff', '#ffc040', '#ff6ad8', '#ffe8a0', '#ff4a4a'];
     const col = top >= 2 ? AURA[top] : br.tier >= 9 ? '#ffd890' : null;
@@ -160,7 +174,8 @@ export function pieceIcon(slot, v) {
 export function ghostHero() {
   return memo('ghost', () => {
     const h = hero(0, 0), o = {};
-    for (const k of ['stand', 'run1', 'run2', 'air', 'shH', 'shD', 'shU']) o[k] = [tint(h[k][0], '#8fe8ff'), tint(h[k][1], '#8fe8ff')];
+    for (const k of ['stand', 'run1', 'run2', 'pass', 'air', 'fall', 'atk', 'pogo', 'shH', 'shD', 'shU']) if (h[k]) o[k] = [tint(h[k][0], '#8fe8ff'), tint(h[k][1], '#8fe8ff')];
+    o.off = h.off; o.held = h.held;
     return o;
   });
 }
