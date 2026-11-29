@@ -196,7 +196,7 @@ export function qualWarden(g, index, x0, x1) {
   const chief = hunter(hunt.boss, hunt, index, 0, true, rev);
   const place = (e, x) => { e.x = x; e.home = { x, y: e.y }; e.left = (x0 + 1) * T; e.right = x1 * T - e.w; };
   place(chief, Math.round((x0 + x1) / 2) * T); chief.goalX = (x1 - 3) * T;
-  chief.hp = chief.maxhp = Math.round(chief.maxhp * 1.5);
+  chief.hp = chief.maxhp = Math.round(chief.maxhp * (rev >= 5 ? 2.4 : 1.5));
   g.boss = g.add(chief);
   hunt.monsters.slice(0, 2).forEach((design, slot) => {
     const m = hunter(design, hunt, index, slot, false, rev);

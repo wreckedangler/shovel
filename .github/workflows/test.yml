@@ -14,6 +14,7 @@ jobs:
       - run: node tools/trialtest.mjs
       - run: node tools/bosscheck.mjs
       - run: node tools/aitest.mjs
+      - run: node tools/spamtest.mjs
       - run: node tools/audit.mjs
       - run: node tools/balance.mjs
       - run: node tools/arenatest.mjs 24

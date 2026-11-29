@@ -35,10 +35,26 @@ export function dmgRamp(id) {
   return null;
 }
 
+// Fassung 5: normale Gegner halten im Fortschritt mehr aus (Faktor auf ihre Leben), damit starke Waffen
+// sie nicht mehr alle mit einem Hieb wegfegen. Welt 1 bleibt unverändert.
+export function hpRamp(id) {
+  const [w, n] = String(id).split('-');
+  const deep = /^∞(\d+)-/.exec(String(id));
+  if (deep) return Math.min(9, 1 + +deep[1] * 0.22);
+  if (id === '1-G') return 1.5;
+  if (w === 'X' || n === 'G') return 6;
+  if (w === '1') return 1;
+  if (w === '2') return 2.5;
+  if (w === '3') return 3.5;
+  if (w === '4') return +n <= 5 ? 5 : 6.5;
+  if (w === 'Q') return 8;
+  return 1;
+}
+
 export class Game {
   constructor(level, gear, opt = {}) {
     this.level = level;
-    this.enemyRevision = opt.enemyRevision ?? 4;
+    this.enemyRevision = opt.enemyRevision ?? 5;
     // Stärke der Boss-KI (0–4, Standard 2), steht in jeder Wiederholung
     this.aiLevel = aiLevelOf(opt.ai);
     this.armorRevision = opt.armorRevision ?? 3;
@@ -197,6 +213,10 @@ export class Game {
       if (e.elite === 'wut') e.dmg = (e.dmg || 1) + 1;
       if (e.elite === 'zaeh') { e.hp *= 3; } e.loot = (e.loot || 8) * 3;
     }
+    if (this.enemyRevision >= 5) {
+      const m = hpRamp(level.id);
+      if (m > 1) for (const e of this.ents) if (e.foe && e !== this.boss && !e.isChief && MAKERS[e.type]) { e.hp = Math.ceil(e.hp * m); if (e.maxhp) e.maxhp = Math.ceil(e.maxhp * m); e.loot = Math.round((e.loot || 8) * (1 + (m - 1) * 0.25)); }
+    }
     // Neue Boss-Fassung: weniger Leben, klügere KI; Lebenspunkte skalieren mit der KI-Stärke
     if (this.boss && this.enemyRevision >= 2 && !this.boss.legend) {
       const b = this.boss, base = BOSS_HP2[b.type] ?? (b.type === 'duelist' ? (this.enemyRevision >= 3 ? DUEL_HP3 : DUEL_HP2)[b.design.id] : null) ?? b.maxhp;
@@ -252,8 +272,11 @@ export class Game {
   }
   // Treffer des Helden auf einen Gegner, inklusive Waffen-Effekten (Gift, Frost, Wind, Kettenblitz, Splitter)
   hitFoe(e, dmg, dir, src) {
+    const big = this.enemyRevision >= 5 && (e === this.boss || e.isChief) && !e.legend;
+    if (big) dmg = this.bossGuard(e, dmg);
     const hp0 = e.hp; e.hurtBy(this, e, dmg, dir, src);
     if (e.hp === hp0) return;
+    if (big) this.bossAfterHit(e, hp0 - e.hp);
     const m = this.mod, p = this.p, alive = !e.dead && e.hp > 0 && e.foe;
     if (m.poison && alive) e.poison = 181;
     if (m.frost && alive && e !== this.boss) { e.frozen = 180; this.burst(cx(e), e.y + e.h / 2, 8, 'ice', 1.4, 0, 16); }
@@ -267,6 +290,33 @@ export class Game {
       }
     }
     if (m.shards && src !== 'shard' && src !== 'chain') for (const d of [-1, 1]) { const s = this.add(proj(cx(e) - 2, e.y, d * 1.8, -2.6, Math.max(1, Math.ceil(dmg / 2)), 'shard')); s.hit.add(e); }
+  }
+  // Fassung 5: Bosse lassen sich nicht wegklopfen.
+  // Trefferserie: jeder weitere Treffer kurz hintereinander macht weniger (100 % → 40 %), nach einer Atempause wieder voll.
+  bossGuard(e, dmg) {
+    if (this.frame - (e.lastHitF ?? -999) > 75) e.chain = 0;
+    const k = Math.max(0.35, 1 - 0.18 * (e.chain || 0));
+    return Math.max(1, Math.round(dmg * k));
+  }
+  // Standfestigkeit: in einer Verschnauf- oder Betäubungsphase nimmt der Boss höchstens ein Fünftel seiner Leben,
+  // dann reisst er sich los und stösst den Helden mit einer Druckwelle weg. Wer stur draufhaut, kassiert einen Konter.
+  bossAfterHit(e, took) {
+    const p = this.p;
+    e.chain = (e.chain || 0) + 1; e.lastHitF = this.frame;
+    if (e.winState !== e.state) { e.winState = e.state; e.winDmg = 0; }
+    e.winDmg += took;
+    e.iframe = Math.max(e.iframe || 0, 14);
+    const resting = ['rest', 'stun', 'tired'].includes(e.state);
+    const broke = resting && e.winDmg >= e.maxhp * 0.16;
+    if (broke || e.chain >= 5) {
+      e.chain = 0; e.winDmg = 0; e.iframe = 30;
+      if (resting && e.t > 1) e.t = 1;
+      const d = sign(cx(p) - cx(e)) || 1, near = Math.abs(cx(p) - cx(e)) < 64 && Math.abs(p.y - e.y) < 48;
+      this.ev('thud', e.x, e.y); this.shake = Math.max(this.shake, 7);
+      this.burst(cx(e), e.y + e.h / 2, 26, 'spark', 3.2, 0, 26);
+      this.num(cx(e), e.y - 10, 'KONTER', '#ff7a5a');
+      if (near) { this.hurtPlayer(2, d); p.vx = d * 4.6; p.vy = -4.2; p.onGround = false; }
+    }
   }
   // Bodenstoss: trifft Gegner rund um (x, y)
   quakeAt(x, y, r, dmg) {
