@@ -50,6 +50,8 @@ const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in win
 const R = new Renderer(ctx);
 let VH = 180, VW = 320;
 const D = save.d;
+// Einstiegshinweise: wer schon Levels geschafft hat, kennt die Steuerung
+if (!D.hints) D.hints = Object.keys(D.best || {}).length ? { move: true, jump: true, dig: true, pogo: true, super: true } : {};
 let lastMenu = 'title';
 let inventorySubpage = '';
 const T_ = 16;
@@ -169,15 +171,60 @@ const surfaceOf = c => c === '=' || c === 'm' || c === undefined ? 'holz' : c ==
 function runHasGameplayCheats() {
   return CHEATS.some(c => c.play && game?.cheat[c.id]);
 }
+/* ---------- Einstieg: Hinweise genau dann, wenn sie gebraucht werden ----------
+   Statt Textwänden: kurzer Hinweis + die passende Taste pulsiert, bis man es einmal getan hat. Nur Anzeige, das Spiel läuft weiter. */
+const COACH = {
+  move: { keys: ['left', 'right'], touch: '◀ ▶ laufen', pc: '← → laufen' },
+  jump: { keys: ['jump'], touch: 'A = springen', pc: 'Leertaste = springen' },
+  dig: { keys: ['attack'], touch: 'B = Schaufel: Erde wegschlagen', pc: 'X = Schaufel: Erde wegschlagen' },
+  pogo: { keys: ['down'], touch: 'In der Luft ▼ halten: auf den Gegner springen!', pc: 'In der Luft ↓ halten: auf den Gegner springen!' },
+  super: { keys: ['down'], touch: 'Auf dem Pilz ▼ halten = Supersprung', pc: 'Auf dem Pilz ↓ halten = Supersprung' },
+};
+let coachOn = null, coachT = 0;
+function coachShow(id) {
+  if (coachOn === id) { coachT = 0; return; }
+  coachHide(); coachOn = id; coachT = 0;
+  let el = $('#coach'); if (!el) { el = document.createElement('div'); el.id = 'coach'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.textContent = isTouch ? COACH[id].touch : COACH[id].pc; el.className = 'show';
+  if (isTouch) for (const k of COACH[id].keys) document.querySelector(`[data-k="${k}"]`)?.classList.add('coach-pulse');
+}
+function coachHide() {
+  if (!coachOn) return; coachOn = null;
+  const el = $('#coach'); if (el) el.className = '';
+  document.querySelectorAll('.coach-pulse').forEach(b => b.classList.remove('coach-pulse'));
+}
+function coachDone(id) { if (!D.hints[id]) { D.hints[id] = true; save.write(); } if (coachOn === id) coachHide(); }
+function coachEvent(name) {
+  if (name === 'jump') coachDone('jump');
+  else if (name === 'dig') coachDone('dig');
+  else if (name === 'bounce') coachDone('pogo');
+  else if (name === 'boing' && game && game.p.pogo) coachDone('super');
+}
+function coachTick() {
+  if (!game || level.gen || game.p.dead || !D.hints) return coachHide();
+  const g = game, p = g.p, H = D.hints, T = T_, ptx = Math.floor((p.x + p.w / 2) / T), pty = Math.floor((p.y + p.h - 1) / T);
+  if (g.coachX0 == null) g.coachX0 = p.x;
+  if (!H.move && Math.abs(p.x - g.coachX0) > 40) coachDone('move');
+  let want = null;
+  if (!H.move && g.frame > 150) want = 'move';
+  else if (!H.jump && g.frame > 300) want = 'jump';
+  else if (!H.dig && p.onGround) { for (let dx = -2; dx <= 2 && !want; dx++) for (let dy = -2; dy <= 0; dy++) if (g.tile(ptx + dx, pty + dy) === 'D') { want = 'dig'; break; } }
+  if (!want && !H.pogo && !p.onGround && p.vy > 0) for (const e of g.ents) if (e.foe && !e.dead && !e.hidden && Math.abs(e.x + e.w / 2 - p.x - p.w / 2) < 26 && e.y > p.y && e.y - p.y < 80) { want = 'pogo'; break; }
+  if (!want && H.pogo && !H.super && !p.onGround && p.vy > 0) for (let dy = 1; dy <= 4; dy++) if (g.tile(ptx, pty + dy) === 'B') { want = 'super'; break; }
+  if (want) coachShow(want);
+  else if (coachOn && ++coachT > 90) coachHide();
+}
+
 let tension = 0;
 function tick() {
   if (mode === 'descent') { menuT++; return descentTick(); }
   if (match && mode === 'play') return arenaTick();
-  if (mode !== 'play' && mode !== 'won') { menuT++; return; }
+  if (mode !== 'play' && mode !== 'won') { menuT++; coachHide(); return; }
   let inp = mode === 'play' ? pollInput() : { };
   if (game?.cheat.spiegel && mode === 'play') inp = { ...inp, left: inp.right, right: inp.left };
   if (game.sign) for (const c of CHEATS) if (!D.cheatsKnown[c.id] && game.sign.includes(c.code)) learnCheat(c);
   game.step(inp);
+  if (mode === 'play') coachTick();
   if(level.id===keeperLevel && !game.p.dead && !game.done){
     const near=keeperNear(game);
     if(near && !game.metKeeper && (!D.weapons.wu_kammerton || setPieces('wutang').some(i=>!D.pieces[i]))){
@@ -196,7 +243,7 @@ function tick() {
   for (const e of game.events) {
     if (e.name === 'step') { stepSound(surfaceOf(e.v)); continue; }
     sfx(e.name, e.v);
-    haptic(e.name); R.impulse(e.name, e.x, e.y, game.p);
+    haptic(e.name); R.impulse(e.name, e.x, e.y, game.p); coachEvent(e.name);
     if (e.name === 'unlock') unlockWeapon(e.v, true);
     if (e.name === 'check') moment('LATERNE ENTZÜNDET', 'Hier kehrst du zurück', 'gold', 2.6);
     if (e.name === 'bossDie') moment('GROSSER FEIND BEZWUNGEN', level.name, 'gold', 4.6);

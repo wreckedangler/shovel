@@ -940,3 +940,12 @@ h3.sub::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(
 .bag .bag-sub{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:4px}
 .bag .bag-sub .wtab{flex:none;min-height:32px;padding:0 10px;font-size:10px;letter-spacing:.12em}
 .bag-tabrow{min-width:0}.bag .bag-tabrow nav{min-width:0;overflow-x:auto;scrollbar-width:none}
+
+/* Einstiegshinweise */
+#coach{position:fixed;left:50%;top:calc(max(86px,22%) + env(safe-area-inset-top));transform:translate(-50%,-8px);z-index:40;pointer-events:none;
+  font:600 13px/1.25 var(--font,system-ui);letter-spacing:.02em;color:#f4e3b5;background:rgba(16,12,8,.86);padding:8px 14px;
+  border:1px solid #b8975a;border-radius:3px;box-shadow:0 4px 18px rgba(0,0,0,.5);opacity:0;transition:opacity .25s,transform .25s;max-width:min(86vw,420px);text-align:center}
+#coach.show{opacity:1;transform:translate(-50%,0)}
+.coach-pulse{animation:coachPulse 1s ease-in-out infinite}
+@keyframes coachPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,216,106,.0)}50%{box-shadow:0 0 0 6px rgba(255,216,106,.55)}}
+@media (prefers-reduced-motion:reduce){.coach-pulse{animation:none;outline:2px solid #ffd86a}}
