@@ -163,6 +163,7 @@ function loop(now) {
   const stepMs = 1000 / 60 / spd;
   while (acc >= stepMs) { acc -= stepMs; tick(); }
   R.alpha = mode === 'play' ? Math.max(0, Math.min(1, acc / stepMs)) : 1;
+  R.dt = now - (R.lastNow ?? now); R.lastNow = now;
   draw();
   requestAnimationFrame(loop);
 }

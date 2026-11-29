@@ -21,11 +21,18 @@ import * as S from './sprites.js';
 
 const K = '#140c1c';
 
+// Kritisch gedämpfte Feder (wie SmoothDamp): Position, Geschwindigkeit, Glättungszeit in Sekunden
+function damp(cur, target, vel, smooth, dt) {
+  const om = 2 / smooth, k = om * dt, e = 1 / (1 + k + 0.48 * k * k + 0.235 * k * k * k);
+  const ch = cur - target, tmp = (vel + om * ch) * dt;
+  return [target + (ch + tmp) * e, (vel - om * tmp) * e];
+}
+
 export class Renderer {
   constructor(ctx) { this.x = ctx; this.cam = { x: 0, y: 0 }; this.t = 0; }
   resize(w, h) { this.W = w; this.H = h; }
 
-  snapCamera(g) { this.cam = this.target(g); }
+  snapCamera(g) { this.gy = null; this.cam = this.target(g); this.cvx = this.cvy = 0; }
   target(g) {
     const p = g.camFocus || g.p;
     // Vorausblick: vor allem mit dem Tempo, Blickrichtung nur leicht – ein Umdrehen reisst die Ansicht nicht herum
@@ -33,6 +40,22 @@ export class Renderer {
     this.lead = (this.lead ?? want) + (want - (this.lead ?? want)) * 0.04;
     let x = p.x + p.w / 2 + this.lead - this.W / 2;
     let y0 = p.y - this.H * 0.55;
+    // Senkrecht: Die Kamera hält die Höhe des letzten Bodens (kein Mitwippen bei jedem Sprung).
+    // Sie folgt in der Luft erst, wenn der Held oben aus dem Band läuft, und blickt beim Fallen voraus nach unten.
+    if (!g.camFocus) {
+      const q = g.p, H = this.H;
+      if (q.onGround || q.dead || this.gy == null || g.frame < 2) this.gy = q.y;
+      let fy = this.gy;
+      if (!q.onGround && !q.dead) {
+        if (q.y < this.gy - H * 0.3) fy = q.y + H * 0.3;
+        else if (q.y > this.gy) fy = q.y + Math.min(H * 0.28, Math.max(0, q.vy) * 7);
+      }
+      // Nach unten schauen: am Boden ▼ halten und stillstehen
+      const inp = g.inputs && g.inputs[g.inputs.length - 1];
+      this.lookT = q.onGround && inp & 4 && !(inp & 3) && Math.abs(q.vx) < 0.4 ? (this.lookT || 0) + 1 : 0;
+      if (this.lookT > 24) fy += H * 0.32;
+      y0 = fy - H * 0.55;
+    }
     // Gegner im Blick behalten: laufender Bosskampf oder der nächste nahe Gegner wird mit ins Bild genommen,
     // der Held bleibt dabei immer mit Rand sichtbar
     const th = !g.camFocus && this.threat(g);
@@ -73,7 +96,12 @@ export class Renderer {
     const x = this.x, W = this.W, H = this.H, th = THEMES[g.level.theme];
     this.t++;
     const tg = this.target(g);
-    this.cam.x += (tg.x - this.cam.x) * 0.14; this.cam.y += (tg.y - this.cam.y) * 0.1;
+    // Gedämpfte Feder statt fester Bruchteile: weich anfahren, weich abbremsen, gleich schnell bei 60 und 120 Hz
+    const dt = Math.min(0.05, Math.max(0.004, (this.dt ?? 16.7) / 1000));
+    if (Math.abs(tg.x - this.cam.x) > this.W * 1.5 || Math.abs(tg.y - this.cam.y) > this.H * 1.5) { this.cam.x = tg.x; this.cam.y = tg.y; this.cvx = this.cvy = 0; }
+    [this.cam.x, this.cvx] = damp(this.cam.x, tg.x, this.cvx || 0, 0.15, dt);
+    [this.cam.y, this.cvy] = damp(this.cam.y, tg.y, this.cvy || 0, tg.y > this.cam.y ? 0.12 : 0.2, dt);
+    { const maxX = g.w * T - this.W, maxY = g.h * T - this.H; this.cam.x = Math.max(0, Math.min(maxX, this.cam.x)); if (maxY >= 0) this.cam.y = Math.max(0, Math.min(maxY, this.cam.y)); }
     // Wackeln als zusammenhängende Schwingung statt Zufallsflimmern, dazu ein gerichteter Stoss bei Treffern
     const mul = this.shakeMul ?? 1, sk = g.shake * mul, t = this.t;
     const sh = sk ? sk * 0.5 * (Math.sin(t * 1.7) * 0.65 + Math.sin(t * 3.1 + 2) * 0.35) : 0;
