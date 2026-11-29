@@ -26,6 +26,14 @@ function snapFoe(e) {
   for (const k in e) { const v = e[k]; o[k] = v instanceof Set ? new Set(v) : v instanceof Map ? new Map(v) : Array.isArray(v) ? v.slice() : v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype ? { ...v } : v; }
   return o;
 }
+// Mindesttreffer pro Gebiet (Fassung 8)
+export function bossMinHits(id) {
+  const s = String(id), m = /^(\d)-(\d+)$/.exec(s);
+  if (m) { const w = +m[1], k = +m[2]; return w === 1 ? 9 : w === 2 ? 11 : w === 3 ? 13 : k <= 5 ? 14 : 15; }
+  if (/^\d-B$/.test(s)) return [0, 10, 12, 14, 16][+s[0]] || 14;
+  if (/^[1-4]-G$/.test(s)) return 14;
+  return 16;  // Geheimorte, Qualpfade und alles Übrige
+}
 export function dmgRamp(id) {
   const [w, n] = String(id).split('-');
   const deep = /^∞(\d+)-/.exec(String(id));
@@ -76,7 +84,7 @@ export function hardness(id) {
 export class Game {
   constructor(level, gear, opt = {}) {
     this.level = level;
-    this.enemyRevision = opt.enemyRevision ?? 7;  // 7: Gegner kehren beim Wiederbeleben zurück
+    this.enemyRevision = opt.enemyRevision ?? 8;  // 7: Gegner kehren beim Wiederbeleben zurück · 8: Boss-Mindesttreffer
     // Stärke der Boss-KI (0–4, Standard 2), steht in jeder Wiederholung
     this.aiLevel = aiLevelOf(opt.ai);
     this.armorRevision = opt.armorRevision ?? 3;
@@ -247,6 +255,15 @@ export class Game {
     }
     this.bossTier = opt.bossTier || 0;
     if (this.boss && this.bossTier) { this.boss.hp = this.boss.maxhp = Math.round(this.boss.maxhp * (1 + 0.3 * Math.min(4, this.bossTier))); }
+    // Fassung 8: Bosse und Häuptlinge halten eine Mindestzahl an Treffern aus, gemessen am echten Schaden des Helden
+    // (Rausch und Schaufel-Sprung eingerechnet) – starke Ausrüstung macht den Kampf kürzer, aber nie zum Zwei-Schlag
+    if (this.enemyRevision >= 8 && level.duel == null && !level.trial) {
+      const n = bossMinHits(level.id), per = this.dmg * Math.max(this.rushMul > 1 ? 1.3 : 1, this.sh.pogoDmg || 1) * 1.15;
+      for (const b of this.ents) if ((b === this.boss || b.isChief) && !b.legend && b.maxhp) {
+        const floor = Math.round(per * n * (b === this.boss ? 1 : 0.8));
+        if (b.maxhp < floor) b.hp = b.maxhp = floor;
+      }
+    }
     this.noCheck = !!opt.noCheck;
     // Qualpfad-Regeln (Kartenstand 3): jeder Treffer kostet ein Herz mehr, und nach 4 Toden ist alles verloren:
     // alle Laternen erlöschen, es geht zurück an den Start

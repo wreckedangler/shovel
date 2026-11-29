@@ -10,7 +10,7 @@ const drawContext = { fillRect() {}, drawImage() {}, save() {}, restore() {}, tr
 globalThis.document = { createElement: () => ({ getContext: () => drawContext }) };
 for (const id of WORLDS.find(world => world.id === 4).levels) {
   const level = levelById(id);
-  const g = new Game(level, { shovel: 11, armor: 11 });
+  const g = new Game(level, { shovel: 11, armor: 11 }, { enemyRevision: 7 });  // prüft Aufbau und Tor; Kampfstärke prüft aitest
   const hunters = g.ents.filter(e => e.type === 'hunter');
   assert.equal(hunters.length, 4);
   assert.equal(hunters.filter(e => e.isChief).length, 1);

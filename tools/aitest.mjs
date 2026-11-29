@@ -11,7 +11,7 @@ const IDS = process.argv.slice(2).length ? process.argv.slice(2) : ['1-B', '2-B'
 const CAP = 60 * 180;
 // Ausrüstung etwa so, wie man sie dort hat
 const GEAR = { '1-B': 1, '2-B': 3, '3-B': 4 };
-const tierFor = id => GEAR[id] ?? (id.startsWith('D-') ? 8 : 6);
+const tierFor = id => +process.env.TIER || (GEAR[id] ?? (id.startsWith('D-') ? 8 : 6));
 function fight(L, ai) {
   const n = tierFor(L.id), g = new Game(L, { shovel: n, helm: n, brust: n, umhang: n, hose: n }, { seed: 7, roamerSeed: 11, ai });
   const b = g.boss;
