@@ -92,23 +92,35 @@ function pal(P) {
   const q = P.pal;
   return { u: mixc(q.a, '#000000', 0.15), m: mixc(q.a, q.A, 0.55), hl: q.A, x: q.x || q.A, X: q.X || q.a, e: q.e || '#ffd27a', v: q.v || '#140c1c', c: q.c || q.x || q.a, C: q.C || q.a, w: q.w || '#efe2c4', y: q.y || '#d4b46a', g: q.g || q.e || '#ffd27a' };
 }
-function cape(p, c, kind, pose) {
+function cape(p, c, kind) {
   if (!kind) return;
-  const tat = kind === 'zerfetzt' || kind === 'lamellen';
+  const fur = (y0, x0, x1) => { for (let x = x0; x <= x1; x += 1.6) p.ell(x, y0 + Math.sin(x * 1.7) * 0.6, 1.3, 1.6, c.w, false); };
   if (kind === 'kragen') {
-    p.poly([...bez([12, 15], [15, 11], [24, 13]), [26, 17], [21, 18], [14, 19], [10, 18]], c.c);
+    // hoher, gezackter Stehkragen hinter dem Kopf, darunter ein kurzer Schulterumhang
+    p.poly([[11, 20], ...bez([10, 13], [12, 2], [16, -1]), [17.4, 4], [18.6, -2.6], [19.6, 4.4], [21.6, 0], [22, 9], [25, 14], [20, 18]], c.c);
+    p.poly([[12.6, 18], ...bez([12, 12], [13.6, 5], [16, 2.6]), [18.6, 8], [16, 14]], c.C, false);
+    p.poly([...bez([12, 15], [5, 20], [6, 30]), [9, 28], [11, 31], [13, 27], [15, 30], ...bez([16, 26], [17, 19], [16, 15])], c.c);
     return;
   }
   if (kind === 'fluegel') {
-    p.poly([[15, 16], ...bez([15, 16], [3, 6], [0, 2]), [2, 12], [-1, 14], [4, 20], [1, 24], [7, 26], ...bez([7, 26], [12, 24], [17, 20])], c.c);
-    for (const [a, b] of [[[13, 16], [3, 7]], [[13, 18], [2, 14]], [[14, 20], [3, 21]]]) p.ln([a, b], c.C, 0.8, false);
+    // zwei grosse Schwingen mit Federstaffeln
+    for (const [sx, sy, k, col] of [[15, 15, 1, c.C], [14, 17, 0.82, c.c]]) {
+      p.poly([[sx, sy], ...bez([sx, sy], [sx - 12 * k, sy - 14 * k], [sx - 18 * k, sy - 16 * k]), [sx - 15 * k, sy - 9 * k], [sx - 19 * k, sy - 6 * k], [sx - 15 * k, sy - 2 * k], [sx - 18 * k, sy + 3 * k], [sx - 13 * k, sy + 5 * k], [sx - 15 * k, sy + 11 * k], [sx - 8 * k, sy + 10 * k], [sx - 7 * k, sy + 16 * k], ...bez([sx - 3 * k, sy + 12 * k], [sx + 1, sy + 6], [sx + 2, sy + 2])], col);
+      for (let i = 0; i < 4; i++) p.ln(bez([sx - 1, sy + 1 + i * 2.4], [sx - 8 * k, sy - 4 * k + i * 4 * k], [sx - 15 * k, sy - 9 * k + i * 6 * k]), c.w, 0.5, false);
+    }
     return;
   }
-  const len = kind === 'kurz' ? 34 : 46, wid = kind === 'kurz' ? 9 : 14;
-  const hem = []; for (let x = 17 - wid; x <= 15; x += 2) hem.push([x, len + (tat ? ((x * 7) % 5) - 1 : 0)], [x + 1, len - (tat ? 3 : 1)]);
-  p.poly([...bez([15, 14], [5, 17], [17 - wid - 1, len - 6]), ...hem, ...bez([15, len - 6], [17, 28], [17, 17])], c.c);
-  p.poly([...bez([13, 18], [7, 24], [17 - wid + 2, len - 4]), [17 - wid + 6, len - 3], ...bez([12, len - 4], [12, 30], [15, 21])], c.C, false);
-  if (kind === 'glasbahnen' || kind === 'lamellen') for (let k = 0; k < 4; k++) p.ln(bez([14 - k, 18], [8 - k * 2, 28], [6 - k * 2, len - 3]), k % 2 ? c.x : c.C, 0.6, false);
+  const tat = kind === 'zerfetzt', len = kind === 'kurz' ? 36 : 48, wid = kind === 'kurz' ? 10 : 17;
+  const hem = [];
+  for (let x = 17 - wid; x <= 15; x += 2) { const d = tat ? ((x * 13) % 7) - 1 : (x % 4 === 0 ? 1.2 : 0); hem.push([x, len + d], [x + 1, len - (tat ? 4 : 0.6)]); }
+  // Umhang fällt von den Schultern und weht schräg nach hinten
+  p.poly([...bez([16, 13], [4, 15], [17 - wid - 2, len - 8]), ...hem, ...bez([15.6, len - 7], [18, 30], [18, 16])], c.c);
+  p.poly([...bez([14, 17], [6, 24], [17 - wid + 1, len - 5]), [17 - wid + 4, len - 2], [17 - wid + 7, len - 4], ...bez([11, len - 5], [12, 31], [16, 21])], c.C, false);
+  for (let k = 0; k < 3; k++) p.ln(bez([14 - k * 1.5, 19], [9 - k * 3, 30], [17 - wid + 2 + k * 3, len - 3]), mixc(c.C, '#000000', 0.3), 0.5, false);
+  if (kind === 'lamellen') for (let y = 20; y < len - 2; y += 3.4) p.ln(bez([16, y - 3], [10, y], [17 - wid - 1 + (y - 20) * 0.1, y + 2]), c.x, 0.7, false);
+  if (kind === 'glasbahnen') for (let k = 0; k < 4; k++) p.ln(bez([15 - k, 18], [9 - k * 2.4, 28], [5 - k * 2.4, len - 3]), p.glowc(c.x), 0.5, false);
+  if (kind === 'lang') { p.ell(9, 30, 2.2, 2.6, c.y, false); p.ell(9, 30, 1.2, 1.6, c.x, false); }
+  if (kind === 'kurz') fur(14.4, 9.4, 18);
 }
 // Verjüngtes Glied als Fläche: breit am Ansatz, schmaler am Ende, mit Wölbung (Wade/Oberschenkel)
 function seg(p, a, b, wa, wb, col, bulge = 0, part = true) {
@@ -146,8 +158,116 @@ function legs(p, c, style, J) {
 }
 function hips(p, c, style) {
   p.poly([[14.5, 25], [25, 24.5], [27, 30], [20, 31.5], [13.8, 30.2]], c.m);
-  p.ln([[15, 25], [24, 24.5]], c.u, 1.3, false); p.ell(19.6, 24.8, 1.1, 0.9, c.y, false);
-  p.ln([[15, 29.5], [20, 30.5], [25.5, 29]], style === 'runen' ? p.glowc(c.e) : c.x, 0.9, false);
+  p.ln([[14.4, 25.4], [25.4, 24.9]], c.u, 1.6, false); p.ell(19.8, 25.1, 1.4, 1.1, c.y, false); p.ell(19.8, 25.1, 0.6, 0.5, c.u, false);
+}
+/* ---------- Hüftschurz (gehört zur Hose), Stil wie Monster Hunter ---------- */
+// Jede Hose bringt ihren Schurz mit: hintere Bahn (hinter den Beinen), Beintaschen über dem Schenkel, Tuch vorne.
+const TIER_SKIRT = ['leder', 'leder', 'fell', 'wappen', 'platten', 'kristall', 'elf', 'stern', 'knochen', 'runen', 'uhr', 'licht'];
+const MAT_SKIRT = { knochen: 'knochen', sumpf: 'blatt', silber: 'feder', mond: 'feder', gold: 'gold', glut: 'runen', leere: 'runen', jade: 'runen', frost: 'platten', rost: 'platten', asche: 'fell', obsidian: 'fell', blut: 'leder',
+  glasrose: 'bluete', ebbe: 'ketten', vesper: 'samt', kreide: 'platten', esse: 'schmied', naht: 'baender', schatten: 'fetzen', gegensonne: 'sonne', kathedrale: 'glas', wutang: 'gelb' };
+export function skirtKindOf(P) {
+  const L = P.look;
+  if (!L) return TIER_SKIRT[P.tier] || 'leder';
+  if (L.sk) return L.sk;
+  const m = MAT_SKIRT[L.m];
+  if (L.s === 'krallen' && (L.m === 'asche' || L.m === 'obsidian')) return 'fell';
+  if (L.s === 'stiefel' && !['esse', 'glasrose', 'naht', 'wutang', 'gold', 'leere'].includes(L.m)) return 'leder';
+  return m || 'leder';
+}
+// Form-Vorgaben je Schurz: Länge und Breite des Vordertuchs, Saum, Art der Beintaschen, hintere Bahn
+const SKIRTS = {
+  leder:   { front: [40, 7, 'gerade'], tas: ['lappen', 2], back: [40, 'gerade'], mark: 'niete' },
+  fell:    { front: [42, 8, 'zotteln'], tas: ['fell', 3], back: [44, 'zotteln'], mark: 'zahn' },
+  ketten:  { front: [39, 7, 'gerade'], tas: ['kette', 3], back: [41, 'gerade'], mark: 'raute', chain: true },
+  wappen:  { front: [45, 7, 'spitz'], tas: ['platte', 3], back: [45, 'gerade'], mark: 'wappen' },
+  platten: { front: [41, 7, 'platte'], tas: ['platte', 4], back: [42, 'platte'], mark: 'niete' },
+  kristall:{ front: [43, 7, 'spitz'], tas: ['kristall', 3], back: [43, 'gerade'], mark: 'kristall' },
+  elf:     { front: [48, 6, 'spitz'], tas: ['blatt', 3], back: [48, 'spitz'], mark: 'raute' },
+  stern:   { front: [45, 7, 'spitz'], tas: ['platte', 3], back: [46, 'gerade'], mark: 'stern', stars: true },
+  knochen: { front: [43, 8, 'fetzen'], tas: ['knochen', 3], back: [44, 'fetzen'], mark: 'schaedel' },
+  runen:   { front: [44, 7, 'spitz'], tas: ['platte', 3], back: [44, 'fetzen'], mark: 'rune', glowLines: true },
+  uhr:     { front: [43, 7, 'spitz'], tas: ['platte', 4], back: [44, 'gerade'], mark: 'zahnrad' },
+  licht:   { front: [48, 7, 'spitz'], tas: ['fluegel', 3], back: [48, 'spitz'], mark: 'sonne', glowEdge: true },
+  feder:   { front: [43, 7, 'feder'], tas: ['feder', 4], back: [45, 'feder'], mark: 'raute' },
+  blatt:   { front: [42, 8, 'zotteln'], tas: ['blatt', 4], back: [43, 'zotteln'], mark: 'raute' },
+  gold:    { front: [45, 8, 'spitz'], tas: ['platte', 3], back: [44, 'gerade'], mark: 'wappen' },
+  schmied: { front: [44, 11, 'gerade'], tas: ['lappen', 1], back: [40, 'gerade'], mark: 'hammer', apron: true },
+  bluete:  { front: [43, 7, 'blueten'], tas: ['bluete', 4], back: [45, 'blueten'], mark: 'raute' },
+  samt:    { front: [48, 6, 'gerade'], tas: ['platte', 2], back: [48, 'gerade'], mark: 'raute' },
+  baender: { front: [45, 7, 'baender'], tas: ['lappen', 3], back: [46, 'baender'], mark: 'niete' },
+  fetzen:  { front: [44, 8, 'fetzen'], tas: ['lappen', 3], back: [46, 'fetzen'], mark: 'none' },
+  sonne:   { front: [44, 7, 'spitz'], tas: ['strahl', 4], back: [44, 'gerade'], mark: 'sonne' },
+  glas:    { front: [45, 7, 'spitz'], tas: ['platte', 3], back: [45, 'gerade'], mark: 'raute', glass: true },
+  gelb:    { front: [46, 6, 'gerade'], tas: ['lappen', 2], back: [47, 'baender'], mark: 'kreis', sash: true },
+};
+function hem(x0, x1, y, kind, up = 1) {
+  const pts = [], n = Math.max(3, Math.round(Math.abs(x1 - x0) / 1.5)), dir = x1 > x0 ? 1 : -1;
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + (x1 - x0) * (i / n), mid = 1 - Math.abs(i / n - 0.5) * 2;
+    let yy = y;
+    if (kind === 'spitz') yy = y + mid * 2.6;
+    else if (kind === 'zotteln' || kind === 'fetzen') yy = y + (i % 2 ? -1.6 : ((i * 7) % 3) * 0.7) * up;
+    else if (kind === 'feder' || kind === 'blueten') yy = y + (i % 2 ? -1.2 : 0.8);
+    else if (kind === 'baender') yy = y + (i % 2 ? -2.4 : ((i * 5) % 4) * 0.6);
+    else if (kind === 'platte') yy = y + (i % 2 ? -0.6 : 0);
+    pts.push([x, yy]);
+  }
+  return dir > 0 ? pts : pts;
+}
+function skirtBack(p, c, kind) {
+  const S = SKIRTS[kind] || SKIRTS.leder, [len, h] = S.back, col = S.glass ? c.C : c.C;
+  p.poly([[14.6, 27], ...bez([10, 31], [6, 37], [5, len]), ...hem(5, 15.6, len, h), [15.6, len - 2], ...bez([15.6, 36], [17, 31], [18, 28])], col);
+  p.ln(bez([13, 30], [9, 36], [7.6, len - 1]), mixc(col, '#000000', 0.3), 0.6, false);
+  if (S.sash) for (const dx of [0, 2.4]) p.ln(bez([15 + dx, 28], [9 + dx, 36], [4 + dx, len + 2]), c.y, 1, false);
+}
+function tasset(p, c, type, x, y, w, k, first) {
+  const plate = k ? mixc(c.m, '#000000', 0.08 * k) : c.m;
+  switch (type) {
+    case 'fell': for (let i = 0; i < 4; i++) p.poly([[x - w + i * w * 0.55, y - 1], [x - w + 0.5 + i * w * 0.55, y + 3.4 + (i % 2)], [x - w + 1.1 + i * w * 0.55, y - 0.6]], c.w, first && i === 0); return;
+    case 'feder': for (let i = 0; i < 3; i++) p.poly([[x - w + i * w * 0.7, y - 1], ...bez([x - w + i * w * 0.7 - 0.6, y + 2], [x - w + 0.6 + i * w * 0.7, y + 5], [x - w + 1.2 + i * w * 0.7, y - 0.8], 6)], i % 2 ? c.x : c.w, first && i === 0); return;
+    case 'blatt': for (let i = 0; i < 3; i++) p.ell(x - w * 0.6 + i * w * 0.6, y + 1.4, 1.2, 2.4, i % 2 ? c.x : c.m, first && i === 0); return;
+    case 'bluete': for (let i = 0; i < 3; i++) p.ell(x - w * 0.6 + i * w * 0.6, y + 1.2, 1.5, 1.9, i % 2 ? c.x : c.hl, first && i === 0); return;
+    case 'knochen': p.poly([[x - w, y - 1], [x + w * 0.9, y - 1.6], [x + w, y + 1.4], [x - w + 0.4, y + 2.2]], c.w, first); for (let i = 0; i < 3; i++) p.poly([[x - w + 0.8 + i * 1.8, y + 2], [x - w + 1.3 + i * 1.8, y + 4.2], [x - w + 1.8 + i * 1.8, y + 2]], c.w, false); return;
+    case 'kristall': p.poly([[x - w, y - 1], [x + w, y - 1.4], [x + w * 0.4, y + 4.4]], c.x, first); p.ln([[x - w + 0.8, y - 0.6], [x + w * 0.3, y + 3.4]], c.hl, 0.5, false); return;
+    case 'kette': for (let yy = y - 1; yy < y + 3; yy += 1) p.ln([[x - w, yy], [x + w, yy - 0.5]], k % 2 ? c.u : c.m, 0.9, first && yy === y - 1); return;
+    case 'lappen': p.poly([[x - w * 0.8, y - 1], [x + w * 0.8, y - 1.4], [x + w * 0.7, y + 3.2], [x - w * 0.6, y + 3.6]], c.x, first); p.ell(x, y + 1.2, 0.5, 0.5, c.y, false); return;
+    case 'fluegel': p.poly([[x - w, y - 1], [x + w, y - 1.6], ...bez([x + w + 2, y + 1], [x + w + 3, y + 3], [x + w * 0.2, y + 3])], p.glowc(c.y), first); return;
+    case 'strahl': p.poly([[x - 0.6, y - 1], [x + 0.6, y - 1], [x + 1.8, y + 4], [x - 0.4, y + 3.4]], c.y, first); return;
+    default: // platte
+      p.poly([[x - w, y - 1], [x + w * 0.9, y - 1.6], [x + w + 0.6, y + 1.6], [x - w + 0.6, y + 2.4]], plate, first);
+      p.ln([[x - w + 0.4, y + 2], [x + w + 0.2, y + 1.2]], k === 0 ? c.y : c.hl, 0.5, false); p.ell(x - w + 1.2, y + 0.4, 0.4, 0.4, c.y, false);
+  }
+}
+function skirtFront(p, c, kind) {
+  const S = SKIRTS[kind] || SKIRTS.leder, [type, n] = S.tas;
+  // Beintaschen über dem vorderen Oberschenkel
+  const t0 = [23.4, 28.6], t1 = [27.6, 34.2];
+  for (let k = n - 1; k >= 0; k--) { const u = n > 1 ? k / n : 0; tasset(p, c, type, t0[0] + (t1[0] - t0[0]) * u, t0[1] + (t1[1] - t0[1]) * u, 4.4 - k * 0.3, k, k === n - 1); }
+  // Vordertuch (beim Schmied eine breite Lederschürze)
+  const [len, wid, hk] = S.front, cl = S.apron ? c.m : S.glass ? c.C : c.c, l = 19.8 - wid / 2, r = 19.8 + wid / 2;
+  if (S.chain) for (let y = 29; y < 37; y += 1.1) p.ln([[13.6, y], [26.4, y - 0.4]], (y * 10) % 2 < 1 ? c.u : c.m, 0.9, y === 29);
+  p.poly([[l + 0.6, 30.2], [r - 0.4, 29.8], ...bez([r + 0.6, 35], [r, 40], [r - 0.6, len - 2]), ...hem(r - 0.6, l - 0.2, len - 2, hk), ...bez([l - 0.6, 40], [l - 0.4, 35], [l + 0.6, 30.2])], cl);
+  p.ln(hem(l, r - 0.8, len - 3, hk === 'spitz' ? 'spitz' : 'gerade'), S.glowEdge ? p.glowc(c.y) : c.y, 0.7, false);
+  p.ln([[l + 0.8, 31.6], [l + 0.4, len - 4]], mixc(cl, '#000000', 0.32), 0.6, false);
+  if (S.glass) for (let i = 0; i < 3; i++) p.ell(19.8, 33 + i * 3.4, 1.4, 1.4, p.glowc(i % 2 ? c.x : c.e), false);
+  if (S.glowLines) for (const dx of [-1.6, 1.6]) p.ln([[19.8 + dx, 31], [19.8 + dx * 0.8, len - 4]], p.glowc(c.e), 0.5, false);
+  if (S.stars) for (const [dx, dy] of [[-1.6, 3], [1.4, 6], [-0.6, 9]]) p.ell(19.8 + dx, 31 + dy, 0.5, 0.5, '#ffffff', false);
+  if (S.sash) { p.ln([[14, 28.6], [26, 28]], c.y, 1.6, false); }
+  const cx = 19.8, cy = 34.4;
+  switch (S.mark) {
+    case 'wappen': p.poly([[cx - 1.8, cy - 2], [cx + 1.8, cy - 2], [cx + 1.6, cy + 1], [cx, cy + 2.6], [cx - 1.6, cy + 1]], c.y, false); p.ln([[cx, cy - 1.6], [cx, cy + 1.6]], cl, 0.5, false); break;
+    case 'raute': p.poly([[cx, cy - 1.8], [cx + 1.6, cy], [cx, cy + 1.8], [cx - 1.6, cy]], c.y, false); p.poly([[cx, cy - 0.6], [cx + 0.6, cy], [cx, cy + 0.6], [cx - 0.6, cy]], cl, false); break;
+    case 'schaedel': p.ell(cx, cy, 1.8, 1.6, c.w, false); p.ell(cx - 0.7, cy - 0.2, 0.45, 0.45, c.v, false); p.ell(cx + 0.7, cy - 0.2, 0.45, 0.45, c.v, false); break;
+    case 'zahn': for (const dx of [-1.2, 0, 1.2]) p.poly([[cx + dx - 0.4, cy - 1], [cx + dx, cy + 1.6], [cx + dx + 0.4, cy - 1]], c.w, false); break;
+    case 'rune': { const g = p.glowc(c.e); p.ln([[cx, cy - 1.6], [cx + 1.4, cy], [cx, cy + 1.6], [cx - 1.4, cy], [cx, cy - 1.6]], g, 0.6, false); break; }
+    case 'zahnrad': for (let k = 0; k < 8; k++) { const a2 = (k / 8) * Math.PI * 2; p.ell(cx + Math.cos(a2) * 1.6, cy + Math.sin(a2) * 1.6, 0.45, 0.45, c.y, false); } p.ell(cx, cy, 1.2, 1.2, c.y, false); p.ell(cx, cy, 0.5, 0.5, cl, false); break;
+    case 'sonne': p.ell(cx, cy, 1.4, 1.4, p.glowc(c.y), false); break;
+    case 'stern': p.poly([[cx, cy - 2], [cx + 0.5, cy - 0.5], [cx + 2, cy], [cx + 0.5, cy + 0.5], [cx, cy + 2], [cx - 0.5, cy + 0.5], [cx - 2, cy], [cx - 0.5, cy - 0.5]], c.y, false); break;
+    case 'kristall': p.poly([[cx, cy - 2], [cx + 1.2, cy], [cx, cy + 2.2], [cx - 1.2, cy]], c.x, false); break;
+    case 'hammer': p.ln([[cx - 1.6, cy + 1.6], [cx + 1.2, cy - 1.2]], c.h || c.u, 0.6, false); p.poly([[cx + 0.2, cy - 2.2], [cx + 2.2, cy - 0.2], [cx + 1.4, cy + 0.6], [cx - 0.6, cy - 1.4]], c.hl, false); p.ln([[l + 1.6, 37], [r - 1.6, 37]], mixc(cl, '#000000', 0.3), 0.5, false); break;
+    case 'kreis': p.ell(cx, cy, 1.8, 1.8, c.y, false); p.ell(cx, cy, 1, 1, cl, false); break;
+    case 'niete': for (const dy of [-1.2, 1.2]) p.ell(cx, cy + dy, 0.5, 0.5, c.y, false); break;
+  }
 }
 const TIER_TORSO = ['leder', 'rund', 'fell', 'koenig', 'dorn', 'kristall', 'elf', 'stern', 'knochen', 'leere', 'uhr', 'licht'];
 function torso(p, c, kind, deco) {
@@ -172,17 +292,29 @@ function torso(p, c, kind, deco) {
 }
 function pauldron(p, c, kind, deco, front) {
   const [cx, cy, s] = front ? [25.6, 13.6, 1.32] : [13.4, 14.6, 1.0];
-  const col = front ? c.m : c.u;
-  if (kind === 'leder') { p.ell(cx, cy + 1, 3.6 * s, 2.4 * s, front ? c.x : c.u); return; }
-  if (kind === 'fell' || deco.includes('federn')) { p.ell(cx - 1, cy, 5.6 * s, 3.4 * s, c.w); for (let k = 0; k < 5; k++) p.ell(cx - 5 + k * 2.2, cy + 2.4, 1, 1.4, c.w, false); return; }
-  const big = kind === 'dorn' || kind === 'knochen' || deco.includes('stacheln') ? 1.15 : kind === 'elf' ? 0.85 : 1;
+  const col = front ? c.m : c.u, spike = (dx, h, w = 1.1, colr = c.w, tilt = 0.6) => p.poly([[cx + dx * s - w, cy - 2.4 * s], [cx + dx * s + tilt * h * 0.3, cy - 2.4 * s - h * s], [cx + dx * s + w, cy - 2.2 * s]], colr, false);
+  if (kind === 'leder') { p.ell(cx, cy + 0.6, 3.8 * s, 2.6 * s, front ? c.x : c.u); if (front) { p.ln([[cx - 3 * s, cy + 1], [cx + 3 * s, cy + 1]], c.u, 0.5, false); p.ell(cx, cy, 0.6, 0.6, c.y, false); } return; }
+  if (kind === 'fell' || deco.includes('federn')) {
+    p.ell(cx - 0.6, cy + 0.4, 5.8 * s, 3.6 * s, kind === 'fell' ? c.w : c.x);
+    for (let k = 0; k < 6; k++) p.poly([[cx - 5.4 * s + k * 2 * s, cy + 1.6], [cx - 4.6 * s + k * 2 * s, cy + 4.6 * s], [cx - 3.6 * s + k * 2 * s, cy + 1.6]], kind === 'fell' ? c.w : c.x, false);
+    if (front && kind === 'fell') p.ell(cx + 1.6, cy - 1, 1.2, 1, c.y, false);
+    return;
+  }
+  // geschichtete Plattenschulter: Hauptplatte, darunter zwei Lamellen
+  const big = kind === 'dorn' || kind === 'knochen' || deco.includes('stacheln') ? 1.15 : kind === 'elf' ? 0.9 : 1;
+  for (let k = 2; k >= 1; k--) p.ell(cx + 0.6 * k, cy + 1.9 * k * s, (5.2 - k * 0.5) * s * big, 2.2 * s * big, mixc(col, '#000000', 0.12 * k), false);
   p.ell(cx, cy, 5.4 * s * big, 3.6 * s * big, col);
-  if (front) { p.ell(cx - 1, cy - 1, 3.6 * big, 2.1 * big, c.hl, false); p.ell(cx - 2, cy - 1.6, 1.2, 0.7, '#ffffff', false); p.ln(bez([cx - 5.2, cy + 2.2], [cx, cy + 4.2], [cx + 5.2, cy + 1.8]), c.y, 1, false); }
-  if (kind === 'dorn' || deco.includes('stacheln')) { for (const [dx, h] of [[-2.5, 4], [1, 5.2], [3.8, 3.6]]) p.poly([[cx + dx - 1, cy - 2.6 * big], [cx + dx + 0.6, cy - 2.6 * big - h * s], [cx + dx + 1.2, cy - 2.4 * big]], c.w, false); }
-  if (kind === 'kristall') for (const [dx, h] of [[-2, 4.6], [1.4, 6]]) p.poly([[cx + dx - 1.2, cy - 2], [cx + dx + 0.3, cy - 2 - h * s], [cx + dx + 1.4, cy - 2]], c.x, false);
-  if (kind === 'knochen') p.horn([cx + 2, cy - 2], [cx + 5, cy - 4], [cx + 7, cy - 1], 1, c.w, c.u);
-  if (kind === 'uhr' && front) { p.ell(cx, cy - 0.5, 2, 2, c.y, false); p.ell(cx, cy - 0.5, 1.1, 1.1, c.u, false); }
-  if (deco.includes('dornen')) for (let k = 0; k < 3; k++) p.poly([[cx - 3 + k * 3, cy + 2.6], [cx - 2.4 + k * 3, cy + 4.6], [cx - 1.8 + k * 3, cy + 2.6]], c.x, false);
+  if (front) { p.ell(cx - 1, cy - 1, 3.6 * big, 2.1 * big, c.hl, false); p.ell(cx - 2, cy - 1.6, 1.2, 0.7, '#ffffff', false); p.ln(bez([cx - 5.2 * big, cy + 2.2], [cx, cy + 4.4], [cx + 5.4 * big, cy + 1.8]), c.y, 1, false); for (const dx of [-3, 0, 3]) p.ell(cx + dx, cy + 2.8 - Math.abs(dx) * 0.25, 0.45, 0.45, c.y, false); }
+  if (kind === 'dorn' || deco.includes('stacheln')) { spike(-3, 4.6); spike(0.4, 6.6, 1.3); spike(3.6, 4.2); }
+  if (kind === 'kristall') { for (const [dx, h] of [[-2.6, 6], [0.6, 8.4], [3.4, 5]]) spike(dx, h, 1.3, c.x, 0.2); }
+  if (kind === 'elf') { p.poly([[cx - 5 * s, cy - 1], ...bez([cx - 3 * s, cy - 6 * s], [cx + 4 * s, cy - 5 * s], [cx + 7 * s, cy - 2 * s]), [cx + 4 * s, cy]], c.hl, false); }
+  if (kind === 'stern') { spike(-1, 4, 1.2, c.y, 0); p.ell(cx - 1 * s, cy - 2.4 * s - 4.4 * s, 0.8, 0.8, '#ffffff', false); }
+  if (kind === 'knochen') { p.horn([cx + 1, cy - 2], [cx + 5, cy - 6], [cx + 8, cy - 3], 1.2, c.w, mixc(c.w, '#000000', 0.35)); p.horn([cx - 2, cy - 2], [cx - 3, cy - 7], [cx - 1, cy - 9], 1, c.w, mixc(c.w, '#000000', 0.35)); }
+  if (kind === 'leere') for (const [dx, dy, r] of [[-3, -6, 1.2], [1, -8, 1.6], [4, -5, 1]]) p.poly([[cx + dx, cy + dy - r * 1.6], [cx + dx + r, cy + dy], [cx + dx, cy + dy + r * 1.6], [cx + dx - r, cy + dy]], p.glowc(c.e), true);
+  if (kind === 'uhr' && front) { for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; p.ell(cx + Math.cos(a) * 3, cy - 0.5 + Math.sin(a) * 2.2, 0.6, 0.6, c.y, false); } p.ell(cx, cy - 0.5, 1.6, 1.4, c.y, false); p.ell(cx, cy - 0.5, 0.8, 0.7, c.u, false); }
+  if (kind === 'licht' && front) p.poly([[cx - 2, cy - 2], ...bez([cx, cy - 8], [cx + 6, cy - 10], [cx + 10, cy - 8]), [cx + 6, cy - 5], [cx + 8, cy - 3], [cx + 3, cy - 1]], p.glowc(c.y), true);
+  if (kind === 'koenig' && front) { p.ln(bez([cx - 4, cy - 2.6], [cx, cy - 4], [cx + 4, cy - 2.6]), c.y, 0.8, false); }
+  if (deco.includes('dornen')) for (let k = 0; k < 4; k++) p.poly([[cx - 4 + k * 2.6, cy + 2.8], [cx - 3.2 + k * 2.6, cy + 5.4], [cx - 2.4 + k * 2.6, cy + 2.8]], c.x, false);
 }
 const TIER_HELM = ['eimer', 'rund', 'wikinger', 'topf', 'kamm', 'kristall', 'fluegel', 'sternkrone', 'drache', 'leere', 'uhr', 'sonnenring'];
 function helm(p, c, base, deco, fx) {
@@ -198,13 +330,13 @@ function helm(p, c, base, deco, fx) {
       p.ln([[14.6, 6], [25.6, 6]], c.x, 0.9, false); p.ln([[21, 8.2], [25.6, 8.2]], c.v, 1.4, false); p.ell(22.4, 8.2, 0.5, 0.5, p.glowc(glowEyes), false); p.ell(24.4, 8.2, 0.5, 0.5, p.glowc(glowEyes), false);
       p.ln(bez([20, 3], [19, 0], [21, -1.5]), c.g || '#56d065', 0.8); p.ell(22, -1.6, 1.2, 0.7, c.g || '#56d065', false); break;
     case 'rund':
-      p.ln(bez([16, 3], [11, 0], [9, 6]), c.x, 2.2); dome(); p.ln([[24.6, 6], [26, 11]], c.u, 1, false); eyes(glowEyes); break;
+      p.poly([[17, 2.6], ...bez([14, -2], [7, -1], [4, 9]), [6.6, 7], [6, 12], ...bez([9, 5], [13, 2], [18, 4.4])], c.x); dome(); p.ln([[24.6, 6], [26, 11]], c.u, 1, false); eyes(glowEyes); break;
     case 'wikinger':
       dome(); eyes(glowEyes); p.horn([16.6, 5], [11, 4], [10, -1], 1.25, c.w, mixc(c.w, '#000000', 0.35)); p.horn([22.6, 3.6], [27, 1], [25, -3.5], 1.25, c.w, mixc(c.w, '#000000', 0.35)); break;
     case 'kamm':
-      p.poly([...bez([15.5, 3], [19, -3.5], [25, 1.5]), [24, 3], ...bez([22, 2.6], [19, 0.6], [16.6, 4])], c.x); dome(); eyes(glowEyes); break;
+      p.poly([[15.6, 4], ...bez([14, -2], [18, -7], [27, -3]), [24.6, -1.6], [26, 1], ...bez([22, 1.6], [19, 1], [17.4, 4.4])], c.x); dome(); eyes(glowEyes); p.ln(bez([15.6, 2], [18, -4], [24, -3]), c.X || c.u, 0.4, false); break;
     case 'kristall':
-      dome(); for (const [x, h] of [[16, 7], [18.5, 9], [21, 6.4]]) p.poly([[x - 1.4, 3], [x, 3 - h], [x + 1.4, 3]], c.x, false); eyes(glowEyes); break;
+      for (const [x, h, t] of [[14.6, 7, -2], [17, 11, -1], [19.6, 9, 0.6], [22.4, 6.4, 1.6]]) p.poly([[x - 1.6, 4], [x + t, 4 - h], [x + 1.6, 4]], c.x); dome(); eyes(glowEyes); break;
     case 'fluegel':
       for (const dir of [-1, 1]) { const bx = dir < 0 ? 16 : 23.5; p.poly([[bx, 5], ...bez([bx, 5], [bx + dir * 6, -2], [bx + dir * 9, -4]), [bx + dir * 6, 1], [bx + dir * 8, 1], [bx + dir * 4, 5]], c.w); }
       dome(); eyes(glowEyes); break;
@@ -225,7 +357,7 @@ function helm(p, c, base, deco, fx) {
       for (let k = 0; k < 9; k++) { const a = Math.PI + (k / 8) * Math.PI; p.poly([[19.6 + Math.cos(a - 0.12) * 5, 6 + Math.sin(a - 0.12) * 5], [19.6 + Math.cos(a) * 11, 6 + Math.sin(a) * 11], [19.6 + Math.cos(a + 0.12) * 5, 6 + Math.sin(a + 0.12) * 5]], p.glowc(c.y), k === 0); }
       dome(); eyes(glowEyes); break;
     case 'kapuze':
-      p.poly([...bez([13.5, 13], [12, 1], [20, 0.5]), ...bez([20, 0.5], [27, 1.5], [27.5, 10]), [25, 13]], c.c);
+      p.poly([[13, 14.6], [11.6, 12], [12.6, 10.6], ...bez([11, 1], [20, -1], [24, 0.4]), ...bez([28, 2], [28, 8], [27.6, 10]), [28.4, 12.4], [26, 12], [25, 14]], c.c);
       p.poly([...bez([18, 12], [18, 5], [22, 4]), ...bez([22, 4], [26, 5], [26, 11]), [24, 12.6]], c.v, false);
       p.ell(21.8, 7.6, 0.7, 0.6, p.glowc(glowEyes), false); p.ell(24.4, 7.6, 0.7, 0.6, p.glowc(glowEyes), false); break;
     case 'maske':
@@ -238,7 +370,7 @@ function helm(p, c, base, deco, fx) {
       p.poly([[15, 11.5], [15, 4.5], [20, -2], [25.5, 4.5], [27.6, 9.2], [24.6, 11.6]], c.m); p.ln([[20, -1.4], [20, 3]], c.hl, 0.7, false); eyes(glowEyes);
       p.poly([[15, 5], [12, 1], [15.6, 3.4]], c.x, false); p.poly([[25, 5], [28, 1], [24.4, 3.4]], c.x, false); break;
     default: // topf
-      dome(); p.ln(bez([16.5, 2.8], [20, 1.2], [24, 3.6]), c.u, 0.8, false); eyes(glowEyes);
+      dome(); p.ln(bez([16.5, 2.8], [20, 1.2], [24, 3.6]), c.y, 1, false); p.ln([[20.6, 2], [20.6, 7]], c.y, 0.8, false); eyes(glowEyes);
       for (const xx of [23, 24.6]) p.ell(xx, 10.2, 0.35, 0.35, c.v, false);
   }
   for (const d of deco) switch (d) {
@@ -279,12 +411,15 @@ export function drawHero2(parts, blade, poseName = 'stance', scale = 1, K = '#14
   const capeKind = U.look ? U.look.b : U.tier >= 6 ? 'lang' : U.tier >= 3 ? 'kurz' : 'kragen';
   const legStyle = L.look ? L.look.s || 'glatt' : L.tier >= 8 ? 'schienen' : 'glatt';
   cape(p, cu, capeKind, J);
+  const skirt = skirtKindOf(L);
+  skirtBack(p, cl, skirt);
   const front = legs(p, cl, legStyle, J);
   pauldron(p, cb, tierTorso, look(B).d || [], false);
   p.limb(J.shB, J.elB, 4, cb.u); p.limb(J.elB, J.haB, 3.6, cb.u);
   torso(p, cb, tierTorso, look(B).d || []);
   hips(p, cl, legStyle);
   front();
+  skirtFront(p, cl, skirt);
   if (J.weapon) shovel(p, J.weapon[0], J.weapon[1], blade);
   p.limb(J.shF, J.elF, 4.6, cb.m); p.limb(J.elF, J.haF, 4, cb.m); p.ell(J.haF[0], J.haF[1], 2.4, 2.2, cb.hl);
   p.ell(J.haB[0], J.haB[1], 2.3, 2.1, cb.hl);
