@@ -744,10 +744,24 @@ for (const id of ['3-1', '3-2', '3-3']) hazards(id, 6, { every: 20 });
 for (let k = 1; k <= 10; k++) hazards('4-' + k, 6, { every: 16, margin: 8 });
 for (const id of ['1-G', '2-G', '3-G', 'X-0']) hazards(id, 6, { every: id === '1-G' ? 24 : 16, kinds: id === '1-G' ? 'lp' : 'tlp' });
 for (const id of ['Q-1', 'Q-2', 'Q-3']) hazards(id, 6, { every: 12 });
+/* ---------- Kartenstand 7: Welt 1 handgebaut ---------- */
+// Ersetzt die gewachsenen Karten durch komponierte Levels. Alter Stand bleibt für Wiederholungen erhalten.
+function compose(id, rev, par, map, extra = {}) {
+  const L = /** @type {any} */ (LEVELS.find(l => l.id === id));
+  if (!reachable(map).ok) throw new Error('Handgebaute Karte ' + id + ' ist nicht schaffbar');
+  setRev(L, rev, par, map);
+  delete L.finale; Object.assign(L, extra);
+}
+const HAND_EXTRA = {
+  '1-2': { finale: { rev: 7, fromX: 125, chase: { kind: 'decke', speed: 1.05, delay: 30 } } },
+  '1-3': { finale: { rev: 7, fromX: 151, chase: { kind: 'wurm', speed: 1.1, delay: 30 } } },
+};
+for (const [id, map] of Object.entries(HAND_W1)) compose(id, 7, { '1-1': 52, '1-2': 72, '1-3': 88 }[id], map, HAND_EXTRA[id]);
 // Online-Bestenlisten und Geister gelten je Kartenstand
 export const ghostKey = id => { const L = /** @type {any} */ (LEVELS.find(l => l.id === id)); return L && L.rev > 1 ? `${id}~${L.rev}` : id; };
 
 import { generateLevel, qualSection, qualShaft, reachable, finaleSection } from './gen.js';
+import { W1 as HAND_W1 } from './maps-w1.js';
 const genCache = new Map();
 // Generierte Levels haben die Kennung ∞<Tiefe>-<Seed>
 import {trialRooms} from './trials.js';
