@@ -29,7 +29,7 @@ function snapFoe(e) {
 // Mindesttreffer pro Gebiet (Fassung 8)
 export function bossMinHits(id) {
   const s = String(id), m = /^(\d)-(\d+)$/.exec(s);
-  if (m) { const w = +m[1], k = +m[2]; return w === 1 ? 9 : w === 2 ? 11 : w === 3 ? 13 : k <= 5 ? 14 : 15; }
+  if (m) { const w = +m[1], k = +m[2]; return w === 1 ? 9 : w === 2 ? 11 : w === 3 ? 13 : k <= 5 ? 14 : 11; }  // 4-6+: gepanzert, nur nach Attacken verwundbar
   if (/^\d-B$/.test(s)) return [0, 10, 12, 14, 16][+s[0]] || 14;
   if (/^[1-4]-G$/.test(s)) return 14;
   return 16;  // Geheimorte, Qualpfade und alles Übrige
@@ -84,7 +84,7 @@ export function hardness(id) {
 export class Game {
   constructor(level, gear, opt = {}) {
     this.level = level;
-    this.enemyRevision = opt.enemyRevision ?? 8;  // 7: Gegner kehren beim Wiederbeleben zurück · 8: Boss-Mindesttreffer
+    this.enemyRevision = opt.enemyRevision ?? 9;  // 7: Gegner kehren beim Wiederbeleben zurück · 8: Boss-Mindesttreffer · 9: klügere Jagd-Anführer
     // Stärke der Boss-KI (0–4, Standard 2), steht in jeder Wiederholung
     this.aiLevel = aiLevelOf(opt.ai);
     this.armorRevision = opt.armorRevision ?? 3;

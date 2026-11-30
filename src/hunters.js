@@ -1,7 +1,7 @@
 import { T, GRAV, MAXFALL, cx, fsin } from './core.js';
 import { foeBase, hurtFoe, eproj } from './foes.js';
 import { HUNTS } from './hunts.js';
-import { sense, predictX, choose, dodgeDir, windT, restT, steer, chaseJump, airJump } from './brain.js';
+import { sense, predictX, choose, dodgeDir, windT, restT, steer, chaseJump, airJump, brain } from './brain.js';
 
 // Alle Attacken haben eine sichtbare Ausholzeit. Ziel und Blickrichtung stehen
 // ab Beginn der Warnung fest, sodass selbst die letzte Stufe ausweichbar ist.
@@ -19,6 +19,19 @@ const footprints = {
 };
 const windupBonus = { dash: 4, jump: 2, quake: 10, shock: 5, arrow: -5, rain: 8, rest: -6 };
 
+/* ---------- Fassung 9: Anführer kämpfen wie Gegner mit Verstand ----------
+   Mehr Attacken (je nach KI-Stärke), Kombos aus 2–3 Angriffen, Bestrafen von Fehlschlägen und Landungen,
+   unregelmässiger Takt und Rückzug nach dem Angriff. Ausholzeiten bleiben über der Fairness-Grenze (17 Bilder). */
+const EXTRA = [['jump', 'shock'], ['dash', 'fan'], ['dash', 'jump'], ['rain', 'jump'], ['shock', 'gear'], ['dash', 'jump'], ['dash', 'bolt'], ['shock', 'fan'], ['jump', 'gear'], ['shock', 'bolt']];
+const COMBO = [0, 0.2, 0.4, 0.6, 0.8], PUNISH = [999, 34, 20, 12, 7], JITTER = [0, 0, 0.12, 0.2, 0.28];
+export function smartenChief(g, e, index) {
+  if (g.enemyRevision < 9 || !e.isChief) return;
+  const L = brain(g).level, extra = e.rank >= 6 ? [] : (EXTRA[index] || []).slice(0, L >= 2 ? 2 : L >= 1 ? 1 : 0);
+  let pat = [...new Set([...e.pattern, ...extra])];
+  if (L >= 3 && pat.length > 2) pat = pat.filter(a => a !== 'rest');
+  e.pattern = pat; e.smart9 = true;
+}
+const lvl = g => brain(g).level;
 function action(g, e, beat = 0) {
   const dir = e.face, speed = 1.3 + e.rank * 0.09;
   const x = cx(e), y = e.y + e.h / 2;
@@ -89,10 +102,21 @@ function chiefStalk(g, e) {
   else if (e.design.move !== 'fly' && chaseJump(g, e, s)) { /* springt dem Helden auf den Absatz nach */ }
   if (e.design.move !== 'fly') airJump(g, e, s);
   move(g, e, want !== 0);
+  if (e.smart9) {
+    // Bestrafen: der Held schlägt daneben oder landet nach einem Sprung dicht vor dem Boss
+    const L = lvl(g), close = s.dist < 70, whiff = s.atk && close, landed = s.ground && (e.wasAir9 && close);
+    e.wasAir9 = s.air;
+    if ((whiff || landed) && e.t > PUNISH[L] && (e.punishCd || 0) <= g.frame) {
+      e.t = PUNISH[L]; e.punishCd = g.frame + 90;
+      if (MELEE.includes(e.pattern.find(x => MELEE.includes(x)) || '')) e.intent = e.pattern.find(x => MELEE.includes(x));
+    }
+  }
   if (--e.t <= 0 && !g.p.dead) {
     e.action = a; e.intent = null;
     e.targetX = Math.round(predictX(s, 30));
-    e.state = 'warn'; e.t = windT(g, Math.max(17, 44 - e.rank * 2) + (windupBonus[e.action] || 0), 17);
+    let w = Math.max(17, 44 - e.rank * 2) + (windupBonus[e.action] || 0);
+    if (e.smart9) { const j = JITTER[lvl(g)]; w = Math.round(w * (1 - j + g.rand() * j * 2)); }
+    e.state = 'warn'; e.t = windT(g, w, 17);
     e.windup = e.t; e.vx = 0;
   }
 }
@@ -147,12 +171,30 @@ function updateHunter(g, e) {
     if (e.action === 'dash' && e.t <= 7) e.vx *= 0.82;
   }
   move(g, e, false);
+  if (e.smart9 && e.t === 1 && !g.p.dead) {
+    // Kombo: direkt nachsetzen mit kurzer (aber sichtbarer) Ausholzeit
+    const L = lvl(g), maxC = 1 + (L >= 4 ? 2 : L >= 2 ? 1 : 0), enr = e.hp * 2 <= e.maxhp;
+    if ((e.combo9 || 0) < maxC - 1 && g.rand() < (COMBO[L] + (enr ? 0.15 : 0)) * (e.rank >= 6 ? 0.5 : 1)) {
+      e.combo9 = (e.combo9 || 0) + 1;
+      const s = sense(g, e); e.face = s.dir;
+      const opts = e.pattern.filter(x => x !== 'rest' && x !== e.action);
+      e.action = opts.length ? opts[Math.floor(g.rand() * opts.length)] : e.action;
+      e.targetX = Math.round(predictX(s, 24));
+      e.state = 'warn'; e.t = Math.max(17, Math.round(windT(g, 30 + (windupBonus[e.action] || 0), 17) * 0.75)); e.windup = e.t; e.vx = 0;
+      return;
+    }
+    e.combo9 = 0;
+  }
   if (--e.t <= 0) {
     e.state = 'stalk';
     const enraged = e.isChief && e.hp * 2 <= e.maxhp;
     e.t = (enraged ? 46 : 78) - (e.isChief ? 4 : 2) * e.rank + (e.action === 'rest' ? 25 : 0);
     if (g.enemyRevision && e.isChief && e.rank >= 8) e.t = Math.max(enraged ? 32 : 55, e.t);
     if (g.enemyRevision >= 2 && e.isChief) e.t = restT(g, e.t, 24);
+    if (e.smart9) {
+      // kürzere Pausen, ab Meister Rückzug aus der Schlagweite statt stehen zu bleiben
+      const L = lvl(g); e.t = Math.max(18, Math.round(e.t * [1, 0.9, 0.8, 0.72, 0.65][L] * (enraged ? 0.85 : 1))); if (L >= 3 && e.design.move !== 'guard' && Math.abs(cx(g.p) - cx(e)) < 50) { e.vx = -Math.sign(cx(g.p) - cx(e)) * 2.2; if (e.design.move !== 'fly' && e.onGround) e.vy = -3; }
+    }
   }
 }
 
@@ -187,6 +229,7 @@ export function populateHunt(g, index) {
   const hunt = HUNTS[index];
   hunt.monsters.forEach((design, slot) => g.add(hunter(design, hunt, index, slot, false, g.enemyRevision)));
   g.boss = g.add(hunter(hunt.boss, hunt, index, 0, true, g.enemyRevision));
+  smartenChief(g, g.boss, index);
 }
 
 // Wächter am Ende eines Qualpfads: ein Jagd-Anführer in einer eigenen Arena (Spalten x0..x1, Boden Reihe 11),
@@ -197,7 +240,7 @@ export function qualWarden(g, index, x0, x1) {
   const place = (e, x) => { e.x = x; e.home = { x, y: e.y }; e.left = (x0 + 1) * T; e.right = x1 * T - e.w; };
   place(chief, Math.round((x0 + x1) / 2) * T); chief.goalX = (x1 - 3) * T;
   chief.hp = chief.maxhp = Math.round(chief.maxhp * (rev >= 5 ? 2.4 : 1.5));
-  g.boss = g.add(chief);
+  g.boss = g.add(chief); smartenChief(g, chief, index);
   hunt.monsters.slice(0, 2).forEach((design, slot) => {
     const m = hunter(design, hunt, index, slot, false, rev);
     place(m, (x0 + 5 + slot * 14) * T); m.hp *= 3; m.maxhp = m.hp; m.elite = 'zaeh';
