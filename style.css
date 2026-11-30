@@ -904,7 +904,7 @@ h3.sub::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(
   .top>.gems{width:100%;justify-content:flex-end;text-align:right;font-size:12px;letter-spacing:.08em;color:var(--mute)}
 }
 /* Titel-Kacheln: immer volle Reihen */
-.home .tiles{grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
+.home .tiles{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
 /* Levelkarten: Weltfarbe als sanfter Schein statt Kacheltextur */
 .card{background:radial-gradient(120% 90% at 30% 0%,var(--c1),transparent 70%),linear-gradient(180deg,#14110d,#080605)}
 /* Meldungen: schlank, höchstens drei gleichzeitig */
@@ -949,3 +949,19 @@ h3.sub::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(
 .coach-pulse{animation:coachPulse 1s ease-in-out infinite}
 @keyframes coachPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,216,106,.0)}50%{box-shadow:0 0 0 6px rgba(255,216,106,.55)}}
 @media (prefers-reduced-motion:reduce){.coach-pulse{animation:none;outline:2px solid #ffd86a}}
+
+.tscard .tsgift{font-style:normal;color:#ffb24a;font-size:.78em;margin-left:.4em;animation:coachPulse 1.6s ease-in-out infinite;border-radius:3px;padding:0 4px}
+
+/* Geschichte */
+.story{position:fixed;inset:0;z-index:90;background:radial-gradient(ellipse at 50% 30%,#1c0d08 0%,#050302 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;cursor:pointer;animation:stIn .5s ease-out}
+.story.out{opacity:0;transition:opacity .35s}
+.story canvas{width:min(320px,70vw);image-rendering:pixelated}
+.story .st-title{font-family:var(--title-font,serif);color:#f0d48a;letter-spacing:.18em;text-transform:uppercase;font-size:15px;margin:0}
+.story .st-lines{max-width:min(520px,88vw);min-height:9em;text-align:center}
+.story .st-lines p{color:#e9dcc2;font-size:15px;line-height:1.5;margin:0 0 .7em;text-shadow:0 1px 0 #000}
+.story .st-lines p:last-child{color:#fff3d6}
+.story .st-foot{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:0 20px}
+.story .st-hint{color:#8a7a5c;font-size:12px;letter-spacing:.1em;animation:stBlink 2s ease-in-out infinite}
+@keyframes stBlink{50%{opacity:.35}}
+.story .st-skip{background:none!important;border:1px solid #5a4a30!important;color:#bfae8a!important;font-size:12px!important;padding:6px 12px!important;margin:0!important;letter-spacing:.08em}
+@keyframes stIn{from{opacity:0}to{opacity:1}}

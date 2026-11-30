@@ -31,6 +31,7 @@ const bioName = L => L.biome || (BIOMES.find(b => b.id === L.theme) || {}).name 
 import { darkness } from './atmo.js';
 import { cleanName, isWuTangAnswer } from './names.js';
 import { CONFIG } from './config.js';
+import { STORY, STORY_ORDER, showStory, bossLine } from './story.js';
 import { GEN_VERSION } from './gen.js';
 import { dayKey, dayNumber, daySeed, stageDepth, depthStage, msUntilTomorrow, MSG_A, MSG_B, msgText, encodeMark, decodeMark, shareText } from './daily.js';
 import { createInventory } from './inventory.js';
@@ -247,6 +248,7 @@ function tick() {
     haptic(e.name); R.impulse(e.name, e.x, e.y, game.p); coachEvent(e.name);
     if (e.name === 'unlock') unlockWeapon(e.v, true);
     if (e.name === 'check') moment('LATERNE ENTZÜNDET', 'Hier kehrst du zurück', 'gold', 2.6);
+    if (e.name === 'bossStart') { const l = bossLine(level, game.boss, 0); if (l) moment(game.boss.title || 'BOSS', `„${l}“`, 'gold', 2.8); }
     if (e.name === 'bossDie') moment('GROSSER FEIND BEZWUNGEN', level.name, 'gold', 4.6);
     if (e.name === 'die') moment(tsRun(level) ? 'DER SCHACHT NIMMT DICH' : hcRun(level) ? 'DER LAUF ENDET' : 'DU BIST GEFALLEN', tsRun(level) ? `Stufe ${D.ts.k}` : '', 'death', 2.8);
     if (e.name === 'soul') { sfx('legend'); haptic('unlock'); }
@@ -279,7 +281,8 @@ function draw() {
   if (R.atmo) { R.atmo.noFlash = !D.a11y.flash; if (D.quality !== 'auto') R.atmo.low = D.quality === 'niedrig'; }
   if (mode === 'play' && game?.banner && game.banner !== shownBanner) {
     shownBanner = game.banner;
-    moment(shownBanner.text, shownBanner.sub, 'gold', shownBanner.t / 60);
+    const line = /ZORNIG|RASEND/.test(shownBanner.text) ? bossLine(level, game.boss, shownBanner.text === 'ZORNIG' ? 1 : 2) : '';
+    moment(shownBanner.text, line ? `„${line}“` : shownBanner.sub, 'gold', shownBanner.t / 60);
   }
   R.externalNotices = true;
   R.look = D.look; R.scarfStyle = D.scarf; R.crown = /^raphi$/i.test(D.name || ''); R.noIntro = true;
@@ -385,6 +388,10 @@ function teleRun(outcome) {
   if (online()) uploadRuns(D.teleQ).then((ok) => { if (ok) { D.teleQ = []; save.write(); } });
 }
 async function startLevel(id, ghostCodes = []) {
+  // Geschichte: Prolog vor dem allerersten Level, Kapitel vor den Jagdrevieren (je einmal)
+  const D_story = D.story || (D.story = {});
+  const storyKey = id === '1-1' && !D.cleared['1-1'] && !D_story.prolog ? 'prolog' : /^4-\d+$/.test(id) && !D.cleared['4-1'] && !D_story.jagd ? 'jagd' : null;
+  if (storyKey) { D_story[storyKey] = 1; save.write(); return showStory(storyKey, () => startLevel(id, ghostCodes), sfx); }
   teleRun('quit');
   match = null;
   level = levelById(id); curCodes = ghostCodes;
@@ -478,7 +485,9 @@ async function finish() {
   D.coins[id] = [...new Set([...prevCoins, ...game.coins])].sort();
   const prevSec = D.secrets[id] || 0; D.secrets[id] = Math.max(prevSec, game.secretsFound);
   const coinGems = newCoins.length * 100;
-  const earned = game.gems + bonus + starGems + coinGems;
+  // Wirtschaft 2: Wiederholungen bringen nur noch ein Drittel der gesammelten Edelsteine (kein Farmen alter Level)
+  const repeatCut = first ? 1 : 0.3, earned = Math.round(game.gems * repeatCut) + bonus + starGems + coinGems;
+  game.repeatCut = repeatCut;
   D.gems += earned; D.earned += earned; D.cleared[id] = true;
   const li = LEVELS.findIndex(l => l.id === id);
   if (!level.secret && !level.qual) D.unlocked = Math.max(D.unlocked, li + 2);
@@ -535,7 +544,7 @@ async function finish() {
     <div class="coinrow">${coinRow}<small>Schaufelmünzen ${D.coins[id].length}/${info.coins}${info.secrets ? ` · Geheimnisse ${Math.min(D.secrets[id], info.secrets)}/${info.secrets}` : ''}</small></div>
     <div class="stats">
       <div><small>Zeit</small><b>${fmtTime(frames)}</b>${record ? '<em>Neue Bestzeit!</em>' : `<em>Best ${fmtTime(old)}</em>`}</div>
-      <div><small>Edelsteine</small><b id="tally">+0</b><em>${[bonus ? `${bonus} Erst-Bonus` : '', starGems ? `${starGems} Sterne` : '', coinGems ? `${coinGems} Münzen` : ''].filter(Boolean).join(' · ')}</em></div>
+      <div><small>Edelsteine</small><b id="tally">+0</b><em>${[first ? '' : 'Wiederholung: ⅓ der Funde', bonus ? `${bonus} Erst-Bonus` : '', starGems ? `${starGems} Sterne` : '', coinGems ? `${coinGems} Münzen` : ''].filter(Boolean).join(' · ')}</em></div>
       <div><small>Beste Kette</small><b>×${game.maxChain}</b></div>
     </div>
     ${ghosts.map(g => { const d = frames - g.frames; return `<p class="vs ${d <= 0 ? 'win' : 'lose'}">gegen ${esc(g.name)}: ${d <= 0 ? '−' : '+'}${(Math.abs(d) / 60).toFixed(2)} s</p>`; }).join('')}
@@ -560,7 +569,9 @@ async function finish() {
   requestAnimationFrame(step);
   newStars.forEach((n, i) => n && setTimeout(() => sfx('star'), 350 + i * 350));
   setTimeout(() => sfx(rank === 'S' ? 'legend' : 'star'), 1300);
-  setTimeout(showReveals, 1900);
+  // Kapitel nach einem Weltboss (einmal)
+  if (first && STORY[id] && !(D.story || {})[id]) { (D.story = D.story || {})[id] = 1; save.write(); setTimeout(() => showStory(id, showReveals, sfx), 1700); }
+  else setTimeout(showReveals, 1900);
 }
 
 /* ---------- Erfolge & Einblendungen ---------- */
@@ -592,6 +603,7 @@ function achs() {
   show(`<div class="panel">
     <div class="top"><button class="back" data-a="map">‹</button><h2>Erfolge</h2><span class="gems">${n} / ${ACH.length}</span></div>
     <div class="bar"><i style="width:${n / ACH.length * 100}%"></i></div>
+    ${STORY_ORDER.some(k => (D.story || {})[k]) ? `<h3 class="sub">Chronik</h3><div class="chips">${STORY_ORDER.filter(k => (D.story || {})[k]).map(k => `<button class="chip" data-a="chronik" data-id="${k}">${esc(STORY[k].title)}</button>`).join('')}</div>` : ''}
     <div class="achgrid">${ACH.map(a => `<div class="achc ${D.ach[a.id] ? 'on' : ''}"><b>${ic(D.ach[a.id] ? 'trophy' : 'lock')} ${esc(a.name)}</b><small>${esc(a.desc)}</small><em>+${a.gems} ${ic('gem')}</em></div>`).join('')}</div>
   </div>`);
 }
@@ -785,7 +797,7 @@ function moment(text, sub = '', kind = 'gold', dur = 3.2) {
 function learnCheat(c) {
   if (D.cheatsKnown[c.id]) return;
   D.cheatsKnown[c.id] = true; save.write();
-  toast('Schummelwort gelernt', `<b style="color:#f3e3b3;letter-spacing:.2em">${esc(c.code)}</b> · ${esc(c.name)} – im Schummelbuch einschalten.`, 'ach'); sfx('secret');
+  toast('Schummelwort gelernt', `<b style="color:#f3e3b3;letter-spacing:.2em">${esc(c.code)}</b> · ${esc(c.name)} – im Schummelbuch einschalten (Logo 5× antippen).`, 'ach'); sfx('secret');
 }
 function cheatbook(msg = '') {
   mode = 'menu';
@@ -797,6 +809,7 @@ function cheatbook(msg = '') {
     <div class="row"><button class="big" data-a="cheatenter">Einritzen</button></div>
     ${msg ? `<p class="msg">${msg}</p>` : ''}
     ${on ? `<p class="warn">Aktive Spielveränderungen: Ränge, Rekorde, Sterne und Münzen zählen nicht.</p>` : ''}
+    <div class="row"><button data-a="retro">${D.retro ? 'Retro-Modus aus' : 'Retro-Modus: grauer Kasten'}</button></div>
     <div class="cheatlist">${CHEATS.map(c => D.cheatsKnown[c.id]
       ? `<div class="cheat ${D.cheatsOn[c.id] ? 'on' : ''}"><div><b>${esc(c.name)}</b><small>${esc(c.desc)} · <i>${esc(c.code)}</i></small></div><button data-a="cheattoggle" data-id="${c.id}">${D.cheatsOn[c.id] ? 'An' : 'Aus'}</button></div>`
       : `<div class="cheat unknown"><div><b>???</b><small>${esc(c.hint)}</small></div></div>`).join('')}</div>
@@ -1087,8 +1100,8 @@ async function finishEndless() {
   }
   const E = D.endless, dep = level.depth, hc = hcRun(level), main = mainRun(level) && !hc;
   const coins = game.coins.length, info = { coins: (level.map.join('').match(/O/g) || []).length };
-  const mul = (main || hc ? curseMul() : 1) * (hc ? 1.5 : 1) * (level.bossTier ? 2 : 1) * 0.75;
-  const bonus = Math.round((30 + dep * 6) * mul), coinGems = coins * 60, earned = Math.round(game.gems * mul) + bonus + coinGems;
+  const mul = (main || hc ? curseMul() : 1) * (hc ? 1.5 : 1) * (level.bossTier ? 2 : 1) * 0.5;
+  const bonus = Math.round((30 + dep * 6) * mul), coinGems = coins * 30, earned = Math.round(game.gems * mul) + bonus + coinGems;
   D.gems += earned; D.earned += earned; E.runs++; E.coins += coins;
   let keyHtml = '';
   if (main) {
@@ -1135,19 +1148,19 @@ function title() {
   tsAbandoned(); announceUnlocks();
   const next = LEVELS.find(l => !l.secret && !l.qual && levelOpen(l.id) && !D.cleared[l.id]) || LEVELS.find(l => l.id === '3-B');
   const tsDone = D.ts.date === dayKey() && D.ts.done, keys = keyCount();
-  const tile = (a, icon, label, extra = '', lockId = '') => { const locked = lockId && !isOpen(lockId), hint = locked ? UNLOCKS.find(u => u.id === lockId).hint : '';
+  const tile = (a, icon, label, extra = '', lockId = '') => { const locked = lockId && !isOpen(lockId), hint = locked ? UNLOCKS.find(u => u.id === lockId).hint : ''; if (locked) return '';
     return `<button class="tile ${locked ? 'locked' : ''}" data-a="${locked ? 'lockedhint' : a}" data-id="${esc(hint)}">${ic(locked ? 'lock' : icon)}<span>${label}</span>${locked ? `<small class="lh">${esc(hint)}</small>` : extra}</button>`; };
   const alerts = [
     updateReady ? '<button class="chip gold" data-a="reload">Neue Version laden</button>' : '',
-    dailyReady() ? `<button class="chip ember" data-a="daily">${ic('trophy')} Tagesschatz bereit</button>` : '',
+    dailyReady() && !isOpen('daily') ? `<button class="chip ember" data-a="daily">${ic('trophy')} Tagesschatz bereit</button>` : '',
     D.playDays >= 3 && Date.now() - (D.lastBackup || 0) > 7 * 864e5 ? '<button class="chip warn" data-a="options">Spielstand sichern</button>' : '',
   ].join('');
   show(`<div class="title home">
     <div class="status"><span>${ic('gem')} ${String(Math.round(D.gems)).replace(/\B(?=(\d{3})+(?!\d))/g, "'")}</span><span>${ic('lock')} ${keys}</span><span>${ic('scroll')} ${completion(D)} %</span><span class="onl"${onlineCount() ? '' : ' hidden'}><i></i><b>${onlineCount()}</b><em> online</em></span><button class="iconbtn" data-a="options" aria-label="Optionen">${ic('gear')}</button></div>
     <div data-a="logo">${logoImg()}</div>
     <button class="big play" data-a="continue" data-id="${next.id}">Abenteuer<small>Weiter: ${esc(next.id)} · ${esc(next.name)}</small></button>
-    ${isOpen('daily') ? '' : '<!--'}<button class="tscard ${tsDone ? 'done' : ''}" data-a="tagesschacht"><b>Tagesschacht #${dayNumber()}</b><small>${tsDone ? `Heute geschafft: Stufe ${D.ts.end.k} ✓ · Serie ${tsStreak()}` : D.ts.date === dayKey() && D.ts.k > 1 ? `Läuft · Stufe ${D.ts.k}` : 'Heute noch offen · ein Leben'}</small>${tsDone ? '' : '<span class="badge">!</span>'}</button>${isOpen('daily') ? '' : '-->'}
-    ${(() => { if (!isOpen('arena')) return `<button class="arenacard locked" data-a="lockedhint" data-id="Besiege den Rostmaulwurf (1-B)"><b>${ic('lock')} Schatten-Arena</b><small>Besiege den Rostmaulwurf (1-B)</small></button>`; const ar = D.arena || {}, r = ar.rating || 1000, k = rankOf(r); return `<button class="arenacard" data-a="arena" style="--c:${k.col}"><b>Schatten-Arena</b><small>${esc(k.name)} · ${r}${ar.wins ? ` · ${ar.wins} Siege` : ' · Fordere die Schatten heraus'}</small></button>`; })()}
+    ${isOpen('daily') ? '' : '<!--'}<button class="tscard ${tsDone ? 'done' : ''}" data-a="tagesschacht"><b>Tagesschacht #${dayNumber()}${dailyReady() ? ` <i class="tsgift">${ic('trophy')} Tagesschatz</i>` : ''}</b><small>${tsDone ? `Heute geschafft: Stufe ${D.ts.end.k} ✓ · Serie ${tsStreak()}` : D.ts.date === dayKey() && D.ts.k > 1 ? `Läuft · Stufe ${D.ts.k}` : 'Heute noch offen · ein Leben'}</small>${tsDone ? '' : '<span class="badge">!</span>'}</button>${isOpen('daily') ? '' : '-->'}
+    ${(() => { if (!isOpen('arena')) return ''; const ar = D.arena || {}, r = ar.rating || 1000, k = rankOf(r); return `<button class="arenacard" data-a="arena" style="--c:${k.col}"><b>Schatten-Arena</b><small>${esc(k.name)} · ${r}${ar.wins ? ` · ${ar.wins} Siege` : ' · Fordere die Schatten heraus'}</small></button>`; })()}
     ${alerts ? `<div class="chips">${alerts}</div>` : ''}
     <div class="tiles">
       ${tile('endless', 'rune', 'Tiefen', D.endless.best ? `<em>${D.endless.best}</em>` : '', 'endless')}
@@ -1155,7 +1168,7 @@ function title() {
       ${tile('forge', 'anvil', 'Inventar', '', isOpen('weapons') || isOpen('chests') ? '' : 'forge')}
       ${tile('achs', 'trophy', 'Erfolge', `<em>${Object.keys(D.ach).length}/${ACH.length}</em>`)}
     </div>
-    <div class="foot"><button data-a="wardrobe">Garderobe</button><button data-a="cheats">Schummelbuch</button><button data-a="options">Optionen</button></div>
+    <div class="foot"><button data-a="options">Optionen</button></div>
     ${installTip()}
   </div>`);
 }
@@ -1364,7 +1377,7 @@ ui.addEventListener('click', async e => {
     case 'treasury': return treasury();
     case 'arena': return arenaHub();
     case 'arenaquit': { const m = match; if (!m) return title(); if (liveDuel) { setMuffle(false); return arenaLeave(null, true); } setMuffle(false); m.score[m.view === 'A' ? 1 : 0] = 2; m.finish(); return arenaLeave(m.result); }
-    case 'tagesschacht': return tagesschacht();
+    case 'tagesschacht': { const claim = dailyReady(); const r = tagesschacht(); if (claim) claimDaily(); return r; }
     case 'reload': location.reload(); return;
     case 'checkupdate': { try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch {} sfx('click'); location.reload(); return; }
     case 'tsshare': tsShare(); return;
@@ -1388,6 +1401,7 @@ ui.addEventListener('click', async e => {
     case 'armory': return openInventory('hand');
     case 'trials-menu': return armory();
     case 'achs': return achs();
+    case 'chronik': return showStory(id, () => {}, sfx);
     case 'wardrobe': return wardrobe();
     case 'scarf': D.scarf = id; save.write(); sfx('buy'); return wardrobe(`${esc(SCARVES.find(x => x.id === id).name)} angezogen.`);
     case 'daily': return claimDaily();
@@ -1401,7 +1415,8 @@ ui.addEventListener('click', async e => {
       return cheatbook(`${esc(c.name)} erwacht.`);
     }
     case 'cheattoggle': D.cheatsOn[id] = !D.cheatsOn[id]; save.write(); sfx(D.cheatsOn[id] ? 'secret' : 'click'); return cheatbook();
-    case 'logo': { const now = Date.now(); logoTaps = logoTaps.filter(t => now - t < 3000); logoTaps.push(now); if (logoTaps.length >= 7) { logoTaps = []; toggleRetro(); } return; }
+    case 'logo': { const now = Date.now(); logoTaps = logoTaps.filter(t => now - t < 2500); logoTaps.push(now); if (logoTaps.length >= 5) { logoTaps = []; sfx('secret'); return cheatbook(); } return; }
+    case 'retro': toggleRetro(); return cheatbook();
     case 'options': return options();
     case 'pick': return map(id);
     case 'world': return map(null, +b.dataset.w);
