@@ -1197,7 +1197,19 @@ function mapPages() {
     { tab: 'Prüfungen', title: 'Prüfungen', open: true, cls: 'sec', duels: SECRET_WORLD.levels.filter(id => !/-G$/.test(id)), trials: trialIds },
   ];
 }
+// Die zwei Legenden sind von Anfang an sichtbar (Silhouette, Name, Fortschritt) – ein Ziel, auf das man hinspielt
+const LEGEND_NEED = { 'D-6': ['D-1', 'D-4'], 'D-7': ['D-1', 'D-2', 'D-3', 'D-4', 'D-5'] };
+function legendCard(id, sel) {
+  const l = levelById(id), open = levelOpen(id), d = DUELS[l.duel], need = LEGEND_NEED[id], got = need.filter(x => D.cleared[x]).length;
+  const names = need.map(x => `<i class="${D.cleared[x] ? 'on' : ''}">${esc(x)}</i>`).join('');
+  return `<button class="card legendcard ${open ? '' : 'legendlock'} ${sel === id ? 'sel' : ''}" data-a="${open ? 'pick' : 'nope'}" data-id="${id}">
+    <div class="legend-portrait portrait-${id} ${open ? '' : 'shadow'}" role="img" aria-label="${esc(d.name)}"></div>
+    <span class="no">Legende</span><b>${esc(d.name)}</b>
+    <small>${open ? (D.cleared[id] ? `Bezwungen ✓${D.best[id] ? ' · ' + fmtTime(D.best[id]) : ''}` : esc(l.name) + ' · bereit') : `${got} von ${need.length} Meistern bezwungen`}</small>
+    ${open ? '' : `<span class="lneed">${names}</span>`}</button>`;
+}
 function levelCard(id, sel) {
+  if (LEGEND_NEED[id]) return legendCard(id, sel);
   const l = levelById(id), open = levelOpen(id), best = D.best[id], info = LEVEL_INFO[id], rk = D.ranks[id];
   const hunt = l.hunt != null ? WORLDS[3].levels.indexOf(id) + 1 : 0, no = hunt ? `Revier ${hunt}` : id;
   if (l.qual && !open) return `<button class="card locked qualcard" data-a="nope"><span class="no">Qualpfad</span><b>${esc(l.name)}</b><small>Ein S-Rang in dieser Welt öffnet den Pfad.</small></button>`;
@@ -1229,7 +1241,9 @@ function map(sel, wi) {
   let body;
   if (pg.duels) {
     const nD = pg.duels.filter(levelOpen).length, nT = pg.trials.filter(id => D.cleared[id]).length;
-    body = `<h3 class="sub">Meisterduelle <small>${nD}/${pg.duels.length}</small></h3><div class="cards">${pg.duels.map(id => levelCard(id, sel)).join('')}</div>
+    const leg = pg.duels.filter(id => LEGEND_NEED[id]), rest = pg.duels.filter(id => !LEGEND_NEED[id]);
+    body = `<h3 class="sub">Legenden</h3><div class="cards legends">${leg.map(id => levelCard(id, sel)).join('')}</div>
+      <h3 class="sub">Meisterduelle <small>${nD}/${pg.duels.length}</small></h3><div class="cards">${rest.map(id => levelCard(id, sel)).join('')}</div>
       <h3 class="sub">Verbotene Prüfungen <small>${nT}/${pg.trials.length}</small></h3><div class="cards">${pg.trials.map(trialCard).join('')}</div>
       ${archiveIds.every(id => D.cleared[id]) && !trialOpen('V-6', D) ? '<div class="row"><button data-a="trials-menu">Lesepult der Rüstkammer ›</button></div>' : ''}`;
   } else {
