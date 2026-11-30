@@ -412,7 +412,7 @@ async function startLevel(id, ghostCodes = []) {
   setSpace(darkness(level) >= 0.6 ? 'cave' : ['uhrturm', 'glocke', 'pendel', 'bau'].includes(level.theme) ? 'hall' : 'open');
   goFullscreen();
   const wn = ALLW().find(w => w.levels.includes(id));
-  const sub = tsRun(level) ? `Tagesschacht #${dayNumber()} · Stufe ${D.ts.k} · ${bioName(level)}` : level.gen ? `Tiefe ${level.depth} · ${bioName(level)} · ${STYLE_NAME[level.style]}` : wn ? (wn.id === '?' ? 'Geheimer Ort' : `Welt ${wn.id} · ${wn.name}`) : '';
+  const sub = tsRun(level) ? `Tagesschacht #${dayNumber()} · Stufe ${D.ts.k} · ${bioName(level)}` : level.gen ? `Tiefe ${level.depth} · ${bioName(level)} · ${STYLE_NAME[level.style]}` : wn ? (wn.id === '?' ? (level.duel != null ? 'Meisterduell' : 'Geheimer Ort') : wn.id === 'Q' ? 'Qualpfad' : (mapPages().find(pg => (pg.main || []).includes(id))?.title || `Welt ${wn.id} · ${wn.name}`)) : '';
   moment(level.name.toUpperCase(), level.trial?trialHint[id]:sub, level.secret || level.gen ? 'jade' : 'gold', 3.2);
 }
 function pause() { mode = 'pause'; touchEl.hidden = true; pauseBtn.hidden = true; sfx('click'); setMuffle(true);
@@ -764,7 +764,7 @@ function readFragment(id) {
 }
 function armory(msg = '') {
   mode = 'menu';
-  show(`<div class="panel"><div class="top"><button class="back" data-a="${inventorySubpage === 'trials-menu' ? 'inventory-return' : 'armory'}" aria-label="Zurück zum Inventar">‹</button><h2>Verbotene Rüstkammer</h2></div>
+  show(`<div class="panel"><div class="top"><button class="back" data-a="${inventorySubpage === 'trials-menu' ? 'inventory-return' : 'map'}" aria-label="Zurück">‹</button><h2>Verbotene Rüstkammer</h2></div>
     <p>Westschacht nach Jagd 4-10. Die drei Archive öffnen nach den Meisterduellen D-6 und D-7.</p>
     <div class="row">${trialIds.map(id=>`<button data-a="trial" data-id="${id}" ${trialOpen(id,D)?'':'disabled'}>${D.cleared[id]?'✓ ':''}${trialRooms[id].name}</button>`).join('')}</div>
     ${archiveIds.every(id=>D.cleared[id]) && !trialOpen('V-6',D) ? `<h3 class="sub">Lesepult · ${lecternProgress}/3</h3>
@@ -1184,38 +1184,68 @@ function installTip() {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   return `<p class="tip">${ios ? 'Tipp: Teilen → „Zum Home-Bildschirm“ für Vollbild ohne Browserleisten.' : 'Tipp: Menü ⋮ → „App installieren“ für Vollbild und Offline-Spielen.'}</p>`;
 }
+// Weltkarte: jede Welt gleich aufgebaut (Pfad aus 3 Leveln + Boss, darunter ihre Nebenwege),
+// die zehn Jagdreviere als Welt 4 und 5, alle Duelle und verbotenen Prüfungen unter einem Reiter.
+// Die Level-Nummern bleiben intern unverändert (Spielstände, Geister, Bestenlisten).
+const TRIAL_LOCK = { 'V-1': 'Öffnet sich nach Revier 10', 'V-2': 'Öffnet sich nach dem Westschacht', 'V-3': 'Nach den Meisterduellen D-6 und D-7', 'V-4': 'Nach den Meisterduellen D-6 und D-7', 'V-5': 'Nach den Meisterduellen D-6 und D-7', 'V-6': 'Das Lesepult der Rüstkammer kennt den Weg' };
+function mapPages() {
+  const W4 = WORLDS[3].levels;
+  return [
+    ...[0, 1, 2].map(i => ({ tab: `Welt ${i + 1}`, title: `Welt ${i + 1} · ${WORLDS[i].name}`, open: worldOpen(i), main: WORLDS[i].levels, side: [`${i + 1}-G`, `Q-${i + 1}`].filter(id => levelById(id)) })),
+    { tab: 'Welt 4', title: 'Welt 4 · Die Jagd', open: worldOpen(3), main: W4.slice(0, 5), side: [] },
+    { tab: 'Welt 5', title: 'Welt 5 · Der Nullpunkt', open: levelOpen(W4[5]), main: W4.slice(5), side: [] },
+    { tab: 'Prüfungen', title: 'Prüfungen', open: true, cls: 'sec', duels: SECRET_WORLD.levels.filter(id => !/-G$/.test(id)), trials: trialIds },
+  ];
+}
+function levelCard(id, sel) {
+  const l = levelById(id), open = levelOpen(id), best = D.best[id], info = LEVEL_INFO[id], rk = D.ranks[id];
+  const hunt = l.hunt != null ? WORLDS[3].levels.indexOf(id) + 1 : 0, no = hunt ? `Revier ${hunt}` : id;
+  if (l.qual && !open) return `<button class="card locked qualcard" data-a="nope"><span class="no">Qualpfad</span><b>${esc(l.name)}</b><small>Ein S-Rang in dieser Welt öffnet den Pfad.</small></button>`;
+  if (l.secret && !open) return `<button class="card locked secretcard" data-a="nope"><span class="no">${l.duel != null ? 'Duell' : 'Geheimnis'}</span><b>???</b>
+    <small>${l.duel != null ? esc(DUELS[l.duel].hint) : l.coinsNeeded ? `Öffnet sich bei ${l.coinsNeeded} Schaufelmünzen (${totalCoins(D)})` : `Irgendwo in ${esc(l.from)} …`}</small></button>`;
+  const coins = Array.from({ length: info.coins }, (_, k) => `<i class="${(D.coins[id] || []).includes(k) ? 'on' : ''}"></i>`).join('');
+  return `<button class="card ${open ? '' : 'locked'} ${sel === id ? 'sel' : ''} th-${l.theme} ${l.secret ? 'secretcard' : ''} ${l.qual ? 'qualcard' : ''}" data-a="${open ? 'pick' : 'nope'}" data-id="${id}">
+    <span class="no">${l.qual ? 'Qualpfad' : l.secret && l.duel == null && /-G$/.test(id) ? 'Geheimnis' : esc(no)}</span><b>${esc(l.name)}</b>${rk ? `<span class="rank r${rk}">${rk}</span>` : ''}
+    ${l.secret ? '' : `<span class="cstars">${(D.stars[id] || [0, 0, 0]).map(v => ic(v ? 'star' : 'starOff')).join('')}</span>`}
+    <span class="ccoins">${coins}</span>
+    <small>${l.hunt != null ? HUNTS[l.hunt].difficulty + ' · ' : ''}${open ? (best ? fmtTime(best) : 'Neu') : 'Gesperrt'}${open && info.secrets ? ` · ${Math.min(D.secrets[id] || 0, info.secrets)}/${info.secrets} Geheim.` : ''}</small></button>`;
+}
+function trialCard(id) {
+  const open = trialOpen(id, D), done = D.cleared[id];
+  return `<button class="card ${open ? '' : 'locked'} secretcard" data-a="${open ? 'trial' : 'nope'}" data-id="${id}"><span class="no">Verboten</span><b>${esc(trialRooms[id].name)}</b>
+    <small>${done ? 'Geschafft ✓' : open ? 'Offen' : esc(TRIAL_LOCK[id] || 'Noch verschlossen')}</small></button>`;
+}
 function map(sel, wi) {
   teleRun('quit');
   stopAmbience(); setIntensity(0); setMuffle(false); setSpace('open'); mode = 'menu'; game = null; match = null; touchEl.hidden = true; pauseBtn.hidden = true; lastMenu = 'map';
   playMusic(THEMES.karte.music);
+  const P = mapPages();
   if (wi != null) curWorld = wi;
-  else if (sel) curWorld = Math.max(0, ALLW().findIndex(w => w.levels.includes(sel)));
-  const w = ALLW()[curWorld];
-  const nSec = SECRET_WORLD.levels.filter(levelOpen).length;
-  const tabs = WORLDS.map((ww, i) => `<button class="wtab ${i === curWorld ? 'on' : ''} ${worldOpen(i) ? '' : 'locked'}" data-a="${worldOpen(i) ? 'world' : 'nope'}" data-w="${i}">Welt ${ww.id}${worldOpen(i) ? '' : ' ' + ic('lock')}</button>`).join('')
-    + `<button class="wtab sec ${curWorld === WORLDS.length ? 'on' : ''}" data-a="world" data-w="${WORLDS.length}">Geheim ${nSec}/${SECRET_WORLD.levels.length}</button>`
-    + `<button class="wtab qual ${curWorld === WORLDS.length + 1 ? 'on' : ''}" data-a="world" data-w="${WORLDS.length + 1}">Qual ${QUAL_WORLD.levels.filter(id => D.cleared[id]).length}/${QUAL_WORLD.levels.length}</button>`
+  else if (sel) curWorld = Math.max(0, P.findIndex(pg => [...(pg.main || []), ...(pg.side || []), ...(pg.duels || []), ...(pg.trials || [])].includes(sel)));
+  if (!P[curWorld] || !P[curWorld].open) curWorld = 0;
+  const pg = P[curWorld];
+  const tabs = P.map((t, i) => `<button class="wtab ${t.cls || ''} ${i === curWorld ? 'on' : ''} ${t.open ? '' : 'locked'}" data-a="${t.open ? 'world' : 'nope'}" data-w="${i}">${t.tab}${t.open ? '' : ' ' + ic('lock')}</button>`).join('')
     + `<button class="wtab inf ${endlessOpen() ? '' : 'locked'}" data-a="${endlessOpen() ? 'endless' : 'nope'}">∞ Tiefen${endlessOpen() ? (D.endless.best ? ' ' + D.endless.best : '') : ' ' + ic('lock')}</button>`;
-  const cards = w.levels.map(id => {
-    const l = levelById(id), open = levelOpen(id), best = D.best[id], info = LEVEL_INFO[id], rk = D.ranks[id];
-    if (l.qual && !open) return `<button class="card locked qualcard" data-a="nope"><span class="no">${esc(id)}</span><b>${esc(l.name)}</b><small>Ein S-Rang in Welt ${l.qual} öffnet diesen Pfad.</small></button>`;
-    if (l.secret && !open) return `<button class="card locked secretcard" data-a="nope"><span class="no">???</span><b>???</b>
-      <small>${l.duel != null ? esc(DUELS[l.duel].hint) : l.coinsNeeded ? `Öffnet sich bei ${l.coinsNeeded} Schaufelmünzen (${totalCoins(D)})` : `Irgendwo in ${esc(l.from)} …`}</small></button>`;
-    const coins = Array.from({ length: info.coins }, (_, k) => `<i class="${(D.coins[id] || []).includes(k) ? 'on' : ''}"></i>`).join('');
-    return `<button class="card ${open ? '' : 'locked'} ${sel === id ? 'sel' : ''} th-${l.theme} ${l.secret ? 'secretcard' : ''}" data-a="${open ? 'pick' : 'nope'}" data-id="${id}">
-      <span class="no">${esc(id)}</span><b>${esc(l.name)}</b>${rk ? `<span class="rank r${rk}">${rk}</span>` : ''}
-      ${l.secret ? '' : `<span class="cstars">${(D.stars[id] || [0, 0, 0]).map(v => ic(v ? 'star' : 'starOff')).join('')}</span>`}
-      <span class="ccoins">${coins}</span>
-      <small>${l.hunt != null ? HUNTS[l.hunt].difficulty + ' · ' : ''}${open ? (best ? fmtTime(best) : 'Neu') : 'Gesperrt'}${open && info.secrets ? ` · ${Math.min(D.secrets[id] || 0, info.secrets)}/${info.secrets} Geheim.` : ''}</small></button>`;
-  }).join('');
-  show(`<div class="panel">
-    <div class="top"><button class="back" data-a="title">‹</button><h2>${w.id === '?' || w.id === 'Q' ? '' : `Welt ${w.id} · `}${esc(w.name)}</h2><span class="gems">${ic('scroll')} ${completion(D)} % ${ic('gem')} ${D.gems}</span></div>
+  let body;
+  if (pg.duels) {
+    const nD = pg.duels.filter(levelOpen).length, nT = pg.trials.filter(id => D.cleared[id]).length;
+    body = `<h3 class="sub">Meisterduelle <small>${nD}/${pg.duels.length}</small></h3><div class="cards">${pg.duels.map(id => levelCard(id, sel)).join('')}</div>
+      <h3 class="sub">Verbotene Prüfungen <small>${nT}/${pg.trials.length}</small></h3><div class="cards">${pg.trials.map(trialCard).join('')}</div>
+      ${archiveIds.every(id => D.cleared[id]) && !trialOpen('V-6', D) ? '<div class="row"><button data-a="trials-menu">Lesepult der Rüstkammer ›</button></div>' : ''}`;
+  } else {
+    const side = pg.side.filter(id => !levelById(id).qual || QUAL_WORLD.levels.includes(id));
+    body = `<div class="cards path">${pg.main.map(id => levelCard(id, sel)).join('')}</div>
+      ${side.length ? `<h3 class="sub">Nebenwege</h3><div class="cards side">${side.map(id => levelCard(id, sel)).join('')}</div>` : ''}`;
+  }
+  show(`<div class="panel worldmap">
+    <div class="top"><button class="back" data-a="title">‹</button><h2>${esc(pg.title)}</h2><span class="gems">${ic('scroll')} ${completion(D)} %</span></div>
     <div class="wtabs">${tabs}</div>
-    <div class="cards">${cards}</div>
+    ${body}
     <div id="detail">${sel ? '' : '<p class="note">Wähle ein Level.</p>'}</div>
-    <div class="row">${isOpen('chests') ? `<button class="treasurebtn" data-a="treasury">Schatzkammer${keyCount() ? ` <span class="badge">${keyCount()}</span>` : ''}</button>` : ''}${isOpen('forge') || isOpen('weapons') || isOpen('chests') ? '<button data-a="forge">Inventar</button>' : ''}<button data-a="achs">Erfolge ${Object.keys(D.ach).length}/${ACH.length}</button><button data-a="options">Optionen</button></div>
-    <p class="note soon">Münzen ${totalCoins(D)}/${TOTAL_COINS} · ${endlessOpen() ? 'Endlose Tiefen offen: Tab ∞' : 'Schaffe 1-1, um die endlosen Tiefen zu öffnen'}</p>
+    <div class="row">${isOpen('chests') ? `<button class="treasurebtn" data-a="treasury">Schatzkammer${keyCount() ? ` <span class="badge">${keyCount()}</span>` : ''}</button>` : ''}${isOpen('forge') || isOpen('weapons') || isOpen('chests') ? '<button data-a="forge">Inventar</button>' : ''}</div>
+    <p class="note soon">Schaufelmünzen ${totalCoins(D)}/${TOTAL_COINS}</p>
   </div>`);
+  ui.querySelector('.wtab.on')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
   if (sel) detail(sel);
 }
 

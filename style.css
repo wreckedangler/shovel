@@ -965,3 +965,10 @@ h3.sub::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(
 @keyframes stBlink{50%{opacity:.35}}
 .story .st-skip{background:none!important;border:1px solid #5a4a30!important;color:#bfae8a!important;font-size:12px!important;padding:6px 12px!important;margin:0!important;letter-spacing:.08em}
 @keyframes stIn{from{opacity:0}to{opacity:1}}
+
+/* Weltkarte: Reiter in einer wischbaren Zeile, Abschnitte einheitlich */
+.worldmap .wtabs{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:6px -4px 8px;padding:0 4px;mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent)}
+.worldmap .wtabs::-webkit-scrollbar{display:none}
+.worldmap .wtab{flex:0 0 auto;white-space:nowrap;padding:2px 11px;letter-spacing:.1em}
+.worldmap h3.sub small{color:var(--mute);font-size:.8em;margin-left:.4em;letter-spacing:0}
+.worldmap .cards.side .card{opacity:.95}
